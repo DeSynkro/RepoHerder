@@ -45,6 +45,8 @@ func TestBrandAssetsAreServed(t *testing.T) {
 		"/static/brand/logo.svg",
 		"/static/brand/icon.svg",
 		"/static/brand/banner.svg",
+		"/static/fonts/manrope-latin.woff2",
+		"/static/fonts/openmono-latin.woff2",
 	} {
 		response, err := env.client.Get(env.server.URL + path)
 		if err != nil {

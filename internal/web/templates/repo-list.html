@@ -11,18 +11,18 @@
       </div>
       <div class="repo-meta">
         <span class="repo-branch">{{if .Branch}}{{.Branch}}{{else}}default{{end}}</span>
-        <span>Last check {{if .LastCheckedAt.IsZero}}never{{else}}{{timeAgo .LastCheckedAt}}{{end}}</span>
-        <span>Last synced {{if .LastUpdatedAt.IsZero}}never{{else}}<time datetime="{{isoTime .LastUpdatedAt}}">{{formatTime .LastUpdatedAt}}</time>{{end}}</span>
-        <span class="repo-commit">Last commit {{if .LastCommit}}<code class="commit-value">{{shortCommit .LastCommit}}{{if not .LastCommitAt.IsZero}} · <time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}</code>{{else}}—{{end}}</span>
+        <span>Last check: {{if .LastCheckedAt.IsZero}}never{{else}}{{timeAgo .LastCheckedAt}}{{end}}</span>
+        <span>Last synced: {{if .LastUpdatedAt.IsZero}}never{{else}}<time datetime="{{isoTime .LastUpdatedAt}}">{{formatTime .LastUpdatedAt}}</time>{{end}}</span>
+        <span class="repo-commit">Last commit: {{if .LastCommit}}<code class="commit-value">{{shortCommit .LastCommit}}{{if not .LastCommitAt.IsZero}} · <time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}</code>{{else}}—{{end}}</span>
         <span class="repo-path"><code>{{.Path}}</code></span>
       </div>
     </div>
 
     <div class="repo-state">
       {{if .Paused}}
-      <span class="status status-paused">Paused</span>
+      <span class="status status-paused" title="{{statusTitle "paused"}}">Paused</span>
       {{else}}
-      <span class="status {{statusClass .Status}}">{{statusLabel .Status}}</span>
+      <span class="status {{statusClass .Status}}" title="{{statusTitle .Status}}">{{statusLabel .Status}}</span>
       {{end}}
     </div>
 

@@ -1236,6 +1236,63 @@ func TestDashboardSearch(t *testing.T) {
 	}
 }
 
+func TestRepoFragmentIncludesDashboardSummary(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "Tools")
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.Status = "ok"
+		current.LastUpdatedAt = time.Now().UTC()
+		current.LastCommit = "abc1234567890abcdef1234567890abcdef12345"
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := env.client.Get(env.server.URL + "/api/repos")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+
+	var payload struct {
+		Count      int    `json:"count"`
+		HTML       string `json:"html"`
+		StatsHTML  string `json:"stats_html"`
+		HealthHTML string `json:"health_html"`
+		RecentHTML string `json:"recent_html"`
+		Summary    string `json:"summary"`
+		RepoTotal  int    `json:"repo_total"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.RepoTotal != 1 {
+		t.Fatalf("repo_total = %d, want 1", payload.RepoTotal)
+	}
+	for name, value := range map[string]string{
+		"repo list": payload.HTML,
+		"stats":     payload.StatsHTML,
+		"health":    payload.HealthHTML,
+		"recent":    payload.RecentHTML,
+	} {
+		if strings.TrimSpace(value) == "" {
+			t.Fatalf("%s fragment is empty", name)
+		}
+	}
+	if !strings.Contains(payload.StatsHTML, "Tracked") {
+		t.Fatal("stats fragment is missing the stat cards")
+	}
+	if !strings.Contains(payload.HealthHTML, "Herd health") {
+		t.Fatal("health fragment is missing the panel")
+	}
+	if !strings.Contains(payload.RecentHTML, "Recently updated") {
+		t.Fatal("recent fragment is missing the panel")
+	}
+	if !strings.Contains(payload.Summary, "tracked") {
+		t.Fatalf("summary = %q", payload.Summary)
+	}
+}
+
 func TestPasswordPageAndChange(t *testing.T) {
 	const oldPassword = "correct horse battery staple"
 	const newPassword = "a different long password"

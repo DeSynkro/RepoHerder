@@ -214,7 +214,11 @@ instead of silently starting empty.
 - App shell with a sidebar for Repositories, Hosts and How to use, a top bar
   for adding and syncing, and a fluid content area.
 - Dashboard: stat cards, a compact add form with advanced options, repository
-  rows, herd health by status, and recently updated repositories.
+  rows, herd health by status, and recently updated repositories. The repo
+  rows, stat cards, herd health and recent list refresh in place every five
+  seconds.
+- Manrope is the interface face; OpenMono is used for branches, commit IDs,
+  paths and other machine metadata.
 - Search by category, owner, name, path or status.
 - Sort by category, owner, name, status, last check or last update; choose a
   comfortable or compact list. Both preferences are stored in a browser cookie.

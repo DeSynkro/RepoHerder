@@ -433,21 +433,58 @@ func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
 	data.View = view
 	data.Compact = view == viewCompact
 	data.Query = query
+	data.Stats = summarizeRepos(allRepos)
+	data.RecentRepos = recentRepos(allRepos, 4)
+	data.RepoTotal = len(allRepos)
 
-	var fragment bytes.Buffer
-	if err := s.pages["index.html"].ExecuteTemplate(&fragment, "repoList", data); err != nil {
-		s.logger.Error("render repository fragment", "error", err)
-		http.Error(w, "could not render repositories", http.StatusInternalServerError)
+	render := func(name string) (string, bool) {
+		var fragment bytes.Buffer
+		if err := s.pages["index.html"].ExecuteTemplate(&fragment, name, data); err != nil {
+			s.logger.Error("render dashboard fragment", "template", name, "error", err)
+			http.Error(w, "could not render repositories", http.StatusInternalServerError)
+			return "", false
+		}
+		return fragment.String(), true
+	}
+
+	html, ok := render("repoList")
+	if !ok {
+		return
+	}
+	statsHTML, ok := render("dashboardStats")
+	if !ok {
+		return
+	}
+	healthHTML, ok := render("herdHealthPanel")
+	if !ok {
+		return
+	}
+	recentHTML, ok := render("recentPanel")
+	if !ok {
+		return
+	}
+	summary, ok := render("dashboardSummary")
+	if !ok {
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(struct {
-		Count int    `json:"count"`
-		HTML  string `json:"html"`
+		Count      int    `json:"count"`
+		HTML       string `json:"html"`
+		StatsHTML  string `json:"stats_html"`
+		HealthHTML string `json:"health_html"`
+		RecentHTML string `json:"recent_html"`
+		Summary    string `json:"summary"`
+		RepoTotal  int    `json:"repo_total"`
 	}{
-		Count: len(repos),
-		HTML:  fragment.String(),
+		Count:      len(repos),
+		HTML:       html,
+		StatsHTML:  statsHTML,
+		HealthHTML: healthHTML,
+		RecentHTML: recentHTML,
+		Summary:    summary,
+		RepoTotal:  len(allRepos),
 	})
 }
 

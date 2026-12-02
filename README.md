@@ -259,6 +259,10 @@ merge.
 - **Unreachable or deleted remote:** keep the last good copy and retry with
   backoff.
 
+`Up to date` means the local commit already matched the remote at the last
+check. `Updated` means the last check found a new remote commit and
+fast-forwarded to it; it becomes `Up to date` on the next check.
+
 ## Security
 
 - Login is required; the first-run account is stored as an Argon2id hash.
@@ -326,3 +330,12 @@ These are known gaps rather than promises. The full list lives in
 ## License
 
 GPL-3.0-only. See [LICENSE](LICENSE).
+
+Manrope and OpenMono are used under the SIL Open Font License. Their licenses
+are included at
+[Manrope-OFL.txt](internal/web/static/fonts/Manrope-OFL.txt) and
+[OpenMono-OFL.txt](internal/web/static/fonts/OpenMono-OFL.txt).
+
+---
+
+Built with ♥ by [DeSynkro](https://desynkro.com).

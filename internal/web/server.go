@@ -136,6 +136,7 @@ func parseTemplates() map[string]*template.Template {
 	functions := template.FuncMap{
 		"statusLabel": statusLabel,
 		"statusClass": statusClass,
+		"statusTitle": statusTitle,
 		"timeAgo":     timeAgo,
 		"formatTime":  formatTime,
 		"isoTime":     isoTime,
@@ -181,6 +182,33 @@ func statusLabel(status string) string {
 		return "Paused"
 	default:
 		return "Unknown"
+	}
+}
+
+func statusTitle(status string) string {
+	switch status {
+	case "queued":
+		return "Waiting for the first clone or the next attempt."
+	case "cloning":
+		return "The first checkout is being downloaded."
+	case "checking":
+		return "RepoHerder is checking the remote now."
+	case "ok":
+		return "The local commit matches the remote at the last check."
+	case "updated":
+		return "A new remote commit was fast-forwarded at the last check. It becomes Up to date on the next check."
+	case "dirty":
+		return "The checkout has local changes. RepoHerder fetched but did not overwrite them."
+	case "diverged":
+		return "Local and remote histories cannot fast-forward. Resolve them by hand."
+	case "unreachable":
+		return "The remote could not be reached. The last good checkout is kept."
+	case "error":
+		return "The last check failed. See the message and the server log."
+	case "paused":
+		return "Scheduled checks are paused. Sync now still works."
+	default:
+		return "Repository status."
 	}
 }
 

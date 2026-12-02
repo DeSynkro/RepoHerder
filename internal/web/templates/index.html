@@ -1,33 +1,82 @@
+{{define "dashboardSummary"}}{{.Stats.Total}} tracked · {{.Stats.Healthy}} up to date · last check {{if .Stats.LastChecked.IsZero}}never{{else}}{{timeAgo .Stats.LastChecked}}{{end}}{{end}}
+
+{{define "dashboardStats"}}
+<article class="stat">
+  <p class="stat-label">Tracked</p>
+  <p class="stat-value">{{.Stats.Total}}</p>
+  <p class="stat-note">{{.Stats.Hosts}} hosts</p>
+</article>
+<article class="stat">
+  <p class="stat-label">Up to date</p>
+  <p class="stat-value">{{.Stats.Healthy}}</p>
+  <p class="stat-note">{{.Stats.Healthy}} of {{.Stats.Total}} clean</p>
+</article>
+<article class="stat">
+  <p class="stat-label">Needs a look</p>
+  <p class="stat-value{{if .Stats.Attention}} warn{{end}}">{{.Stats.Attention}}</p>
+  <p class="stat-note">{{if .Stats.Attention}}Fetch or resolve these{{else}}All clear{{end}}</p>
+</article>
+<article class="stat">
+  <p class="stat-label">Paused</p>
+  <p class="stat-value">{{.Stats.Paused}}</p>
+  <p class="stat-note">{{if .Stats.Paused}}Checks are off{{else}}None paused{{end}}</p>
+</article>
+{{end}}
+
+{{define "herdHealthPanel"}}
+<div class="panel-head">
+  <div>
+    <h2>Herd health</h2>
+    <p>Status across every tracked repository</p>
+  </div>
+  <span class="panel-note">{{.Stats.Healthy}}/{{.Stats.Total}} clean</span>
+</div>
+<ul class="health-list">
+  {{range .Stats.Segments}}
+  <li>
+    <div class="health-top">
+      <span class="status-dot {{.Tone}}"></span>
+      <span class="health-label">{{.Label}}</span>
+      <span class="health-count">{{.Count}}</span>
+    </div>
+    <progress class="health-bar {{.Tone}}" value="{{.Count}}" max="{{if $.Stats.Total}}{{$.Stats.Total}}{{else}}1{{end}}">{{.Count}}</progress>
+  </li>
+  {{end}}
+</ul>
+{{end}}
+
+{{define "recentPanel"}}
+<div class="panel-head">
+  <div>
+    <h2>Recently updated</h2>
+    <p>The latest successful syncs</p>
+  </div>
+</div>
+{{if .RecentRepos}}
+<ul class="recent-list">
+  {{range .RecentRepos}}
+  <li>
+    <a href="{{.URL}}" target="_blank" rel="noreferrer noopener">{{.Owner}}/{{.Name}}</a>
+    <span class="recent-time">{{timeAgo .LastUpdatedAt}}</span>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p class="side-empty">Nothing synced yet.</p>
+{{end}}
+{{end}}
+
 {{define "content"}}
 <div class="page-head">
   <div>
     <p class="page-kicker">Herd overview</p>
     <h1>Repositories</h1>
-    <p class="page-sub">{{.Stats.Total}} tracked · {{.Stats.Healthy}} up to date · last check {{if .Stats.LastChecked.IsZero}}never{{else}}{{timeAgo .Stats.LastChecked}}{{end}}</p>
+    <p class="page-sub" id="dashboard-summary">{{template "dashboardSummary" .}}</p>
   </div>
 </div>
 
-<section class="stat-row" aria-label="Repository overview">
-  <article class="stat">
-    <p class="stat-label">Tracked</p>
-    <p class="stat-value">{{.Stats.Total}}</p>
-    <p class="stat-note">{{.Stats.Hosts}} hosts</p>
-  </article>
-  <article class="stat">
-    <p class="stat-label">Up to date</p>
-    <p class="stat-value">{{.Stats.Healthy}}</p>
-    <p class="stat-note">{{.Stats.Healthy}} of {{.Stats.Total}} clean</p>
-  </article>
-  <article class="stat">
-    <p class="stat-label">Needs a look</p>
-    <p class="stat-value{{if .Stats.Attention}} warn{{end}}">{{.Stats.Attention}}</p>
-    <p class="stat-note">{{if .Stats.Attention}}Fetch or resolve these{{else}}All clear{{end}}</p>
-  </article>
-  <article class="stat">
-    <p class="stat-label">Paused</p>
-    <p class="stat-value">{{.Stats.Paused}}</p>
-    <p class="stat-note">{{if .Stats.Paused}}Checks are off{{else}}None paused{{end}}</p>
-  </article>
+<section class="stat-row" id="dashboard-stats" aria-label="Repository overview">
+  {{template "dashboardStats" .}}
 </section>
 
 <section class="panel add-panel" id="add-repository">
@@ -139,49 +188,8 @@
   </section>
 
   <aside class="side-stack">
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <h2>Herd health</h2>
-          <p>Status across every tracked repository</p>
-        </div>
-        <span class="panel-note">{{.Stats.Healthy}}/{{.Stats.Total}} clean</span>
-      </div>
-      <ul class="health-list">
-        {{range .Stats.Segments}}
-        <li>
-          <div class="health-top">
-            <span class="status-dot {{.Tone}}"></span>
-            <span class="health-label">{{.Label}}</span>
-            <span class="health-count">{{.Count}}</span>
-          </div>
-          <progress class="health-bar {{.Tone}}" value="{{.Count}}" max="{{if $.Stats.Total}}{{$.Stats.Total}}{{else}}1{{end}}">{{.Count}}</progress>
-        </li>
-        {{end}}
-      </ul>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <h2>Recently updated</h2>
-          <p>The latest successful syncs</p>
-        </div>
-      </div>
-      {{if .RecentRepos}}
-      <ul class="recent-list">
-        {{range .RecentRepos}}
-        <li>
-          <a href="{{.URL}}" target="_blank" rel="noreferrer noopener">{{.Owner}}/{{.Name}}</a>
-          <span class="recent-time">{{timeAgo .LastUpdatedAt}}</span>
-        </li>
-        {{end}}
-      </ul>
-      {{else}}
-      <p class="side-empty">Nothing synced yet.</p>
-      {{end}}
-    </section>
-
+    <section class="panel" id="herd-health">{{template "herdHealthPanel" .}}</section>
+    <section class="panel" id="recent-updated">{{template "recentPanel" .}}</section>
     <section class="panel side-note">
       <h2>Storage</h2>
       <p>Checkouts live under <code>./repos</code> by default. <a href="/help">How it works</a></p>

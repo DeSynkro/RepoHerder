@@ -1,3 +1,13 @@
+{{define "siteFooter"}}
+<footer class="footer">
+  <span>No telemetry. Your repositories stay on this machine.</span>
+  <span class="footer-meta">
+    <span class="built-with">Built with {{template "icon-heart"}} by <a href="https://desynkro.com" target="_blank" rel="noreferrer noopener">DeSynkro</a></span>
+    <span class="version">v{{.Version}}</span>
+  </span>
+</footer>
+{{end}}
+
 {{define "layout"}}
 <!doctype html>
 <html lang="en">
@@ -22,7 +32,7 @@
 
     <nav class="side-nav" aria-label="Main">
       <a class="side-link {{if eq .Title "Repositories"}}active{{end}}" href="/">
-        {{template "icon-repos"}}<span>Repositories</span><span class="side-count">{{.RepoTotal}}</span>
+        {{template "icon-repos"}}<span>Repositories</span><span class="side-count" id="side-repo-count">{{.RepoTotal}}</span>
       </a>
       <a class="side-link {{if eq .Title "Repository hosts"}}active{{end}}" href="/hosts">
         {{template "icon-server"}}<span>Hosts</span>
@@ -65,7 +75,7 @@
         <span class="topbar-dot"></span>
         <span>Local only</span>
         <span class="topbar-sep">/</span>
-        <span class="topbar-count">{{.RepoTotal}} repositories</span>
+        <span class="topbar-count" id="topbar-repo-count">{{.RepoTotal}} repositories</span>
       </div>
       <div class="topbar-actions">
         <a class="button button-quiet button-small" href="/#add-repository">{{template "icon-plus"}}Add repository</a>
@@ -82,10 +92,7 @@
       {{template "content" .}}
     </main>
 
-    <footer class="footer">
-      <span>No telemetry. Your repositories stay on this machine.</span>
-      <span class="version">v{{.Version}}</span>
-    </footer>
+    {{template "siteFooter" .}}
   </div>
 </div>
 {{else}}
@@ -97,10 +104,7 @@
   {{if .Error}}<div class="flash flash-error" role="alert">{{.Error}}</div>{{end}}
   {{if .Notice}}<div class="flash flash-ok" role="status">{{.Notice}}</div>{{end}}
   {{template "content" .}}
-  <footer class="footer">
-    <span>No telemetry. Your repositories stay on this machine.</span>
-    <span class="version">v{{.Version}}</span>
-  </footer>
+  {{template "siteFooter" .}}
 </main>
 {{end}}
 </body>

@@ -18,6 +18,12 @@
   const rootSelect = document.getElementById("repo-root");
   const subdirInput = document.getElementById("repo-subdir");
   const folderList = document.getElementById("folder-list");
+  const statsPanel = document.getElementById("dashboard-stats");
+  const healthPanel = document.getElementById("herd-health");
+  const recentPanel = document.getElementById("recent-updated");
+  const summaryText = document.getElementById("dashboard-summary");
+  const sideCount = document.getElementById("side-repo-count");
+  const topCount = document.getElementById("topbar-repo-count");
 
   let timer = null;
   let folderRequest = 0;
@@ -29,6 +35,9 @@
   let currentQuery = list.dataset.query || "";
 
   function localizeTimes(root) {
+    if (!root) {
+      return;
+    }
     for (const element of root.querySelectorAll("time[datetime]")) {
       const value = element.getAttribute("datetime");
       const date = new Date(value);
@@ -161,6 +170,25 @@
         list.innerHTML = data.html;
         localizeTimes(list);
         lastHTML = data.html;
+      }
+      if (statsPanel && typeof data.stats_html === "string") {
+        statsPanel.innerHTML = data.stats_html;
+      }
+      if (healthPanel && typeof data.health_html === "string") {
+        healthPanel.innerHTML = data.health_html;
+      }
+      if (recentPanel && typeof data.recent_html === "string") {
+        recentPanel.innerHTML = data.recent_html;
+        localizeTimes(recentPanel);
+      }
+      if (summaryText && typeof data.summary === "string") {
+        summaryText.textContent = data.summary;
+      }
+      if (sideCount && typeof data.repo_total === "number") {
+        sideCount.textContent = data.repo_total;
+      }
+      if (topCount && typeof data.repo_total === "number") {
+        topCount.textContent = data.repo_total + " repositories";
       }
       if (updateControlsAndURL) {
         updateControls(sort, view, query);
