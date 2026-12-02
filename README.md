@@ -134,9 +134,14 @@ Restart:
 docker compose up -d
 ```
 
-Those folders appear in the **Save to** dropdown as `/external/1` and
+Those folders appear in the **Save to** picker as `/external/1` and
 `/external/2`, labelled with the host path. Up to five can be configured.
 Leave the others blank.
+
+In the Add form, tick **Use a custom directory**, choose the mounted location,
+and optionally type a subfolder. The picker suggests existing subfolders under
+that location; you can also type a relative path. The default remains
+`./repos`.
 
 The folder must already exist, and the container user (`PUID` / `PGID`) must be
 able to write to it. Subfolders inside a configured folder work normally.

@@ -36,6 +36,7 @@ type Repo struct {
 	Owner         string    `json:"owner"`
 	Name          string    `json:"name"`
 	Category      string    `json:"category,omitempty"`
+	Subdir        string    `json:"subdir,omitempty"`
 	Flat          bool      `json:"flat,omitempty"`
 	Branch        string    `json:"branch"`
 	Root          string    `json:"root"`

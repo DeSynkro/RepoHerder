@@ -39,9 +39,10 @@ func TestAddPersistsAcrossOpen(t *testing.T) {
 		Name:         "repo",
 		Branch:       "main",
 		Category:     "Tools",
+		Subdir:       "My Game",
 		Flat:         true,
 		Root:         filepath.Join(dir, "repos"),
-		Path:         filepath.Join(dir, "repos", "Tools", "repo"),
+		Path:         filepath.Join(dir, "repos", "My Game", "Tools", "repo"),
 		Status:       "queued",
 		AddedAt:      time.Now().UTC(),
 		LastCommitAt: time.Date(2026, 12, 2, 12, 34, 56, 0, time.UTC),
@@ -63,7 +64,7 @@ func TestAddPersistsAcrossOpen(t *testing.T) {
 	if !ok {
 		t.Fatal("repo abc was not persisted")
 	}
-	if got.URL != repo.URL || got.Path != repo.Path || got.Status != "queued" || got.Category != "Tools" || !got.Flat {
+	if got.URL != repo.URL || got.Path != repo.Path || got.Status != "queued" || got.Category != "Tools" || got.Subdir != "My Game" || !got.Flat {
 		t.Fatalf("persisted repo = %+v, want %+v", got, repo)
 	}
 	if !got.LastCommitAt.Equal(repo.LastCommitAt) {

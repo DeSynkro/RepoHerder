@@ -349,15 +349,23 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 
 	rawURL := strings.TrimSpace(r.FormValue("url"))
 	branch := strings.TrimSpace(r.FormValue("branch"))
-	rootPath := strings.TrimSpace(r.FormValue("root"))
 	category := canonicalCategory(r.FormValue("category"), categoryNames(s.store.Repos()))
 	flat := r.FormValue("flat") == "yes"
+	custom := r.FormValue("custom_dir") == "yes"
 
-	root, ok := findRoot(s.cfg.Roots, rootPath)
-	if !ok {
-		redirectWith(w, r, "/", "", "Choose a storage root that is mounted in the container.")
-		return
+	root := s.cfg.DefaultRoot()
+	subdir := ""
+	if custom {
+		rootPath := strings.TrimSpace(r.FormValue("root"))
+		var ok bool
+		root, ok = findRoot(s.cfg.Roots, rootPath)
+		if !ok {
+			redirectWith(w, r, "/", "", "Choose a mounted location for the custom directory.")
+			return
+		}
+		subdir = strings.TrimSpace(r.FormValue("subdir"))
 	}
+
 	if branch != "" && !gitops.ValidBranch(branch) {
 		redirectWith(w, r, "/", "", "That branch name contains characters RepoHerder does not allow.")
 		return
@@ -369,7 +377,12 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	destination, err := storage.SafeJoinLayout(root.Path, category, ref.Owner, ref.Name, flat)
+	base, err := storage.SafeSubdir(root.Path, subdir)
+	if err != nil {
+		redirectWith(w, r, "/", "", "That custom directory is not allowed.")
+		return
+	}
+	destination, err := storage.SafeJoinLayout(base, category, ref.Owner, ref.Name, flat)
 	if err != nil {
 		redirectWith(w, r, "/", "", err.Error())
 		return
@@ -393,6 +406,7 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		Owner:       ref.Owner,
 		Name:        ref.Name,
 		Category:    category,
+		Subdir:      subdir,
 		Flat:        flat,
 		Branch:      branch,
 		Root:        root.Path,
@@ -600,7 +614,11 @@ func (s *Server) checkoutPath(repo store.Repo) (string, config.Root, error) {
 		return "", config.Root{}, fmt.Errorf("storage root is not configured")
 	}
 
-	expected, err := storage.SafeJoinLayout(root.Path, repo.Category, repo.Owner, repo.Name, repo.Flat)
+	base, err := storage.SafeSubdir(root.Path, repo.Subdir)
+	if err != nil {
+		return "", config.Root{}, err
+	}
+	expected, err := storage.SafeJoinLayout(base, repo.Category, repo.Owner, repo.Name, repo.Flat)
 	if err != nil {
 		return "", config.Root{}, err
 	}

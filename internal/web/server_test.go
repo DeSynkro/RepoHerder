@@ -326,9 +326,10 @@ func TestAddRepoRejectsUnknownRoot(t *testing.T) {
 	_, body := env.get(t, "/")
 	csrf := extractCSRF(t, body)
 	env.post(t, "/repos", url.Values{
-		"url":  {"https://github.com/owner/repo"},
-		"root": {"/not-mounted"},
-		"csrf": {csrf},
+		"url":        {"https://github.com/owner/repo"},
+		"root":       {"/not-mounted"},
+		"custom_dir": {"yes"},
+		"csrf":       {csrf},
 	})
 	if len(env.store.Repos()) != 0 {
 		t.Fatal("repository was added with an unknown root")
@@ -370,6 +371,148 @@ func TestAddRepoAddsQueuedRepository(t *testing.T) {
 	case <-env.syncer.called:
 	case <-time.After(2 * time.Second):
 		t.Fatal("scheduler was not triggered")
+	}
+}
+
+func TestCustomDirectoryFields(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	for _, want := range []string{
+		`id="custom-dir"`,
+		`id="custom-dir-fields"`,
+		`name="subdir"`,
+		"REPOHERDER_HOST_PATH_1",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("custom directory form is missing %q", want)
+		}
+	}
+	if strings.Contains(body, "mount it in <code>docker-compose.yml</code>") {
+		t.Fatal("old Compose mount instructions are still present")
+	}
+}
+
+func TestAddRepoCustomDirectory(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	custom := filepath.Join(env.cfg.Roots[0].Path, "MyGame")
+	if err := os.MkdirAll(custom, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos", url.Values{
+		"url":        {"https://github.com/owner/repo"},
+		"root":       {env.cfg.Roots[0].Path},
+		"subdir":     {"MyGame"},
+		"category":   {"Tools"},
+		"custom_dir": {"yes"},
+		"csrf":       {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos = %d, want 200; body:\n%s", status, body)
+	}
+
+	repos := env.store.Repos()
+	if len(repos) != 1 {
+		t.Fatalf("repos = %d, want 1", len(repos))
+	}
+	repo := repos[0]
+	if repo.Subdir != "MyGame" {
+		t.Fatalf("Subdir = %q, want MyGame", repo.Subdir)
+	}
+	wantPath := filepath.Join(env.cfg.Roots[0].Path, "MyGame", "Tools", "owner", "repo")
+	if repo.Path != wantPath {
+		t.Fatalf("Path = %q, want %q", repo.Path, wantPath)
+	}
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	response, err := env.client.Get(env.server.URL + "/repos/" + repo.ID + "/download")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("GET custom download = %d, want 200", response.StatusCode)
+	}
+	if env.archive.path != repo.Path {
+		t.Fatalf("archive path = %q, want %q", env.archive.path, repo.Path)
+	}
+}
+
+func TestAddRepoRejectsUnsafeCustomDirectory(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":        {"https://github.com/owner/repo"},
+		"root":       {env.cfg.Roots[0].Path},
+		"subdir":     {"../escape"},
+		"custom_dir": {"yes"},
+		"csrf":       {csrf},
+	})
+	if len(env.store.Repos()) != 0 {
+		t.Fatal("repository was added with an unsafe custom directory")
+	}
+}
+
+func TestFolderSuggestionsAPI(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	root := env.cfg.Roots[0].Path
+	if err := os.MkdirAll(filepath.Join(root, "MyGame", "Mods"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".hidden"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(t.TempDir(), filepath.Join(root, "linked")); err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := env.client.Get(env.server.URL + "/api/folders?root=" + url.QueryEscape(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("GET folders = %d, want 200", response.StatusCode)
+	}
+	var payload struct {
+		Folders []string `json:"folders"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"MyGame": true, "MyGame/Mods": true}
+	if len(payload.Folders) != len(want) {
+		t.Fatalf("folders = %v, want %v", payload.Folders, want)
+	}
+	for _, folder := range payload.Folders {
+		if !want[folder] {
+			t.Fatalf("unexpected folder %q", folder)
+		}
+	}
+}
+
+func TestFolderSuggestionsRequiresAuth(t *testing.T) {
+	env := newTestEnv(t)
+	response, err := env.client.Get(env.server.URL + "/api/folders?root=" + url.QueryEscape(env.cfg.Roots[0].Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("GET folders = %d, want 401", response.StatusCode)
 	}
 }
 

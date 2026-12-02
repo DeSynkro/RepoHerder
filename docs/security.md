@@ -30,11 +30,12 @@ enabling it.
 
 Repositories are cloned to `<root>/<category>/<owner>/<name>`,
 `<root>/<owner>/<name>`, or a flat `<root>/<category>/<name>` /
-`<root>/<name>` when the owner folder is omitted. The root must be one of the
-paths in `REPOHERDER_ROOTS`. `internal/storage` checks the joined path stays
-inside the root and rejects symlinked components. Category names are limited to
-one safe path component; slashes, `..`, control characters and similar names
-are rejected. An existing destination is never overwritten.
+`<root>/<name>` when the owner folder is omitted, with an optional custom
+subdirectory prefix. The root must be one of the paths in `REPOHERDER_ROOTS`.
+`internal/storage` checks the joined path stays inside the root and rejects
+symlinked components. Category and subdirectory names are limited to safe path
+components; slashes, `..`, control characters and similar names are rejected.
+An existing destination is never overwritten.
 
 The web UI never accepts a free-text host path. To add a location, set
 `REPOHERDER_HOST_PATH_1..5` in `.env`; Compose mounts those paths at

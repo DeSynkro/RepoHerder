@@ -31,20 +31,40 @@
       <input id="repo-category" name="category" type="text" list="category-list" placeholder="Uncategorized" maxlength="64">
       <datalist id="category-list">{{range .Categories}}<option value="{{.}}"></option>{{end}}</datalist>
     </div>
-    <div class="field">
-      <label for="repo-root">Save to</label>
-      <select id="repo-root" name="root">
-        {{range .Roots}}<option value="{{.Path}}" {{if eq .Path $.DefaultRoot}}selected{{end}}>{{if .Label}}{{.Label}} ({{.Path}}){{else}}{{.Path}}{{end}}</option>{{end}}
-      </select>
-    </div>
     <button class="button button-primary add-button" type="submit">Add repository</button>
+
     <label class="checkbox-row add-flat">
       <input type="checkbox" name="flat" value="yes">
       <span>Use repository name only <span class="muted">(skip the owner folder)</span></span>
     </label>
+
+    <label class="checkbox-row add-custom">
+      <input type="checkbox" id="custom-dir" name="custom_dir" value="yes">
+      <span>Use a custom directory</span>
+    </label>
+
+    <div id="custom-dir-fields" class="custom-dir-fields">
+      <div class="field">
+        <label for="repo-root">Mounted location</label>
+        <select id="repo-root" name="root">
+          {{range .Roots}}<option value="{{.Path}}" {{if eq .Path $.DefaultRoot}}selected{{end}}>{{if .Label}}{{.Label}} ({{.Path}}){{else}}{{.Path}}{{end}}</option>{{end}}
+        </select>
+      </div>
+      <div class="field field-grow">
+        <label for="repo-subdir">Subfolder <span class="optional">optional</span></label>
+        <input id="repo-subdir" name="subdir" type="text" list="folder-list" placeholder="MyGame" maxlength="255" autocomplete="off">
+        <datalist id="folder-list"></datalist>
+        <span class="field-note">Pick an existing folder or type a relative path.</span>
+      </div>
+      <p class="hint custom-hint">
+        Only folders mounted into RepoHerder are available. Add one by setting
+        <code>REPOHERDER_HOST_PATH_1</code> (up to <code>_5</code>) in
+        <code>.env</code>, then run <code>docker compose up -d</code>.
+      </p>
+    </div>
   </form>
 
-  <p class="hint">To use another directory, mount it in <code>docker-compose.yml</code> and add it to <code>REPOHERDER_ROOTS</code>. The container can only write to directories it has been given.</p>
+  <p class="hint">By default, checkouts are saved under <code>./repos</code> in this project. No configuration is needed.</p>
 </section>
 
 <section class="repos">

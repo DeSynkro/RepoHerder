@@ -811,9 +811,27 @@ input::placeholder {
   font-weight: 600;
 }
 
-.add-flat {
+.add-flat,
+.add-custom {
   flex: 1 1 100%;
   font-weight: 500;
+}
+
+.custom-dir-fields {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.8rem;
+}
+
+.custom-dir-fields[hidden] {
+  display: none;
+}
+
+.custom-hint {
+  flex: 1 1 100%;
+  margin: 0;
 }
 
 .checkbox-row input {

@@ -13,8 +13,14 @@
   const searchInput = document.getElementById("repo-search");
   const refreshLink = document.getElementById("refresh-repos");
   const viewLinks = Array.from(document.querySelectorAll(".view-toggle a"));
+  const customCheck = document.getElementById("custom-dir");
+  const customFields = document.getElementById("custom-dir-fields");
+  const rootSelect = document.getElementById("repo-root");
+  const subdirInput = document.getElementById("repo-subdir");
+  const folderList = document.getElementById("folder-list");
 
   let timer = null;
+  let folderRequest = 0;
   let searchTimer = null;
   let requestID = 0;
   let lastHTML = list.innerHTML;
@@ -36,6 +42,45 @@
       element.textContent =
         `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
         `${pad(displayHour)}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${suffix}`;
+    }
+  }
+
+  async function loadFolders() {
+    if (!rootSelect || !folderList || !customCheck || !customCheck.checked) {
+      return;
+    }
+
+    const id = ++folderRequest;
+    try {
+      const response = await fetch(
+        "/api/folders?root=" + encodeURIComponent(rootSelect.value),
+        { headers: { Accept: "application/json" }, cache: "no-store" },
+      );
+      if (!response.ok) {
+        return;
+      }
+      const data = await response.json();
+      if (id !== folderRequest) {
+        return;
+      }
+      folderList.replaceChildren();
+      for (const folder of data.folders || []) {
+        const option = document.createElement("option");
+        option.value = folder;
+        folderList.appendChild(option);
+      }
+    } catch (_) {
+      // Suggestions are optional; typing a path still works.
+    }
+  }
+
+  function toggleCustomFields() {
+    if (!customCheck || !customFields) {
+      return;
+    }
+    customFields.hidden = !customCheck.checked;
+    if (customCheck.checked) {
+      loadFolders();
     }
   }
 
@@ -187,6 +232,19 @@
       start();
     }
   });
+
+  if (customCheck) {
+    toggleCustomFields();
+    customCheck.addEventListener("change", toggleCustomFields);
+  }
+  if (rootSelect) {
+    rootSelect.addEventListener("change", () => {
+      if (subdirInput) {
+        subdirInput.value = "";
+      }
+      loadFolders();
+    });
+  }
 
   localizeTimes(document);
 

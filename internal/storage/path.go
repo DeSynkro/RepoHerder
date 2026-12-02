@@ -43,13 +43,7 @@ func SafeJoinLayout(root, category, owner, name string, flat bool) (string, erro
 		return "", fmt.Errorf("invalid category %q", category)
 	}
 
-	root, err := filepath.Abs(root)
-	if err != nil {
-		return "", fmt.Errorf("resolve storage root: %w", err)
-	}
-	root = filepath.Clean(root)
-
-	parts := []string{root}
+	parts := []string{}
 	if category != "" {
 		parts = append(parts, category)
 	}
@@ -57,7 +51,44 @@ func SafeJoinLayout(root, category, owner, name string, flat bool) (string, erro
 		parts = append(parts, owner)
 	}
 	parts = append(parts, name)
-	destination := filepath.Join(parts...)
+	return safeJoin(root, parts...)
+}
+
+// SafeSubdir returns a directory below root. An empty subdir returns the root
+// itself. Every component is validated and the result cannot escape the root.
+func SafeSubdir(root, subdir string) (string, error) {
+	subdir = strings.TrimSpace(subdir)
+	if subdir == "" {
+		return safeJoin(root)
+	}
+	if strings.HasPrefix(subdir, "/") || strings.HasPrefix(subdir, `\`) {
+		return "", fmt.Errorf("custom directory must be relative")
+	}
+
+	parts := strings.Split(strings.ReplaceAll(subdir, `\`, "/"), "/")
+	if len(parts) > 8 {
+		return "", fmt.Errorf("custom directory is too deep")
+	}
+	for _, part := range parts {
+		if !validCategory(part) {
+			return "", fmt.Errorf("invalid directory component %q", part)
+		}
+	}
+	return safeJoin(root, parts...)
+}
+
+func safeJoin(root string, parts ...string) (string, error) {
+	if strings.TrimSpace(root) == "" {
+		return "", fmt.Errorf("storage root is empty")
+	}
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return "", fmt.Errorf("resolve storage root: %w", err)
+	}
+	root = filepath.Clean(root)
+
+	all := append([]string{root}, parts...)
+	destination := filepath.Join(all...)
 
 	relative, err := filepath.Rel(root, destination)
 	if err != nil {

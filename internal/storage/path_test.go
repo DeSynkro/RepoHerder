@@ -42,6 +42,46 @@ func TestSafeJoinCategory(t *testing.T) {
 	}
 }
 
+func TestSafeSubdir(t *testing.T) {
+	root := t.TempDir()
+
+	got, err := storage.SafeSubdir(root, "My Game/Mods")
+	if err != nil {
+		t.Fatalf("SafeSubdir returned error: %v", err)
+	}
+	if got != filepath.Join(root, "My Game", "Mods") {
+		t.Fatalf("SafeSubdir = %q", got)
+	}
+
+	empty, err := storage.SafeSubdir(root, "")
+	if err != nil || empty != root {
+		t.Fatalf("SafeSubdir(empty) = %q, %v", empty, err)
+	}
+}
+
+func TestSafeSubdirRejectsUnsafePaths(t *testing.T) {
+	root := t.TempDir()
+	bad := []string{"..", "../x", "a/../../b", "/absolute", `a\..\b`, ".hidden", "a//b", "a/./b"}
+	for _, subdir := range bad {
+		t.Run(subdir, func(t *testing.T) {
+			if got, err := storage.SafeSubdir(root, subdir); err == nil {
+				t.Fatalf("SafeSubdir(%q) = %q, want error", subdir, got)
+			}
+		})
+	}
+}
+
+func TestSafeSubdirRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, "linked")); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := storage.SafeSubdir(root, "linked"); err == nil {
+		t.Fatalf("SafeSubdir followed symlink to %q", got)
+	}
+}
+
 func TestSafeJoinLayoutFlat(t *testing.T) {
 	root := t.TempDir()
 

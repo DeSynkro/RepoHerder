@@ -90,6 +90,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /password", s.requireAuth(s.handlePasswordGet))
 	mux.HandleFunc("POST /password", s.requireAuth(s.handlePasswordPost))
 	mux.HandleFunc("GET /api/repos", s.handleRepoFragment)
+	mux.HandleFunc("GET /api/folders", s.handleFolderSuggestions)
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("POST /repos", s.requireAuth(s.handleAddRepo))
 	mux.HandleFunc("POST /repos/sync-all", s.requireAuth(s.handleSyncAll))

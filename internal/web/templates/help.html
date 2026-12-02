@@ -68,8 +68,8 @@
   <section class="card help-section">
     <h2>Storage</h2>
     <p>State lives in <code>data/</code>. Checkouts live in <code>repos/</code> by default.</p>
-    <p class="muted">To use a folder from your machine, paste its full path into <code>.env</code> as <code>REPOHERDER_HOST_PATH_1</code> (up to <code>_5</code>), then run <code>docker compose up -d</code>. It appears in <strong>Save to</strong> as <code>/external/1</code>.</p>
-    <p class="muted">Five slots are predeclared because Compose cannot create mounts from a list. For a sixth, add a volume in <code>docker-compose.yml</code> and add <code>/external/6</code> to <code>REPOHERDER_ROOTS</code>. See the README.</p>
+    <p class="muted">To use a folder from your machine, paste its full path into <code>.env</code> as <code>REPOHERDER_HOST_PATH_1</code> (up to <code>_5</code>), then run <code>docker compose up -d</code>. In the Add form, tick <strong>Use a custom directory</strong>, choose the mounted location, and optionally pick a subfolder.</p>
+    <p class="muted">Only mounted folders are available to the picker. Five slots are predeclared because Compose cannot create mounts from a list. For a sixth, add a volume in <code>docker-compose.yml</code> and add <code>/external/6</code> to <code>REPOHERDER_ROOTS</code>. See the README.</p>
   </section>
 
   <section class="card help-section">

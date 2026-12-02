@@ -65,13 +65,14 @@ data/
     repoherder.log
   tmp/              temporary files; cleaned on startup
 repos/              default clone root
-  <category>/       optional category
-    <owner>/
+  <subdir>/          optional custom-directory prefix
+    <category>/      optional category
+      <owner>/
+        <repo>/
+      <repo>/        flat layout, owner folder omitted
+    <owner>/         used when no category is set
       <repo>/
-    <repo>/          flat layout, owner folder omitted
-  <owner>/          used when no category is set
-    <repo>/
-  <repo>/            flat layout without a category
+    <repo>/          flat layout without a category
 ```
 
 `REPOHERDER_DATA` changes the data directory. `REPOHERDER_ROOTS` is a
@@ -101,6 +102,7 @@ operator deliberately mounted.
       "owner": "owner",
       "name": "repo",
       "category": "Tools",
+      "subdir": "MyGame",
       "flat": false,
       "branch": "main",
       "root": "/repos",
