@@ -47,7 +47,7 @@
       <div class="field">
         <label for="repo-root">Mounted location</label>
         <select id="repo-root" name="root">
-          {{range .Roots}}<option value="{{.Path}}" {{if eq .Path $.DefaultRoot}}selected{{end}}>{{if .Label}}{{.Label}} ({{.Path}}){{else}}{{.Path}}{{end}}</option>{{end}}
+          {{range .Roots}}<option value="{{.Path}}" {{if eq .Path $.DefaultRoot}}selected{{end}}>{{if .Label}}{{.Label}}{{else}}{{.Path}}{{end}}</option>{{end}}
         </select>
       </div>
       <div class="field field-grow">

@@ -821,7 +821,7 @@ input::placeholder {
   display: flex;
   flex: 1 1 100%;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 0.8rem;
 }
 
