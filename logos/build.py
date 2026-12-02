@@ -27,22 +27,8 @@ MONO = "'OpenMono', ui-monospace, monospace"
 
 
 def icon() -> str:
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="RepoHerder">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4a9eea"/>
-      <stop offset="1" stop-color="#245f9f"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.55">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="230" r="190" fill="url(#glow)"/>
-  <svg x="38" y="58" width="436" height="364" viewBox="0 0 3880 3240" overflow="visible">
-    {HEAD}
-  </svg>
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="500 150 2900 2900" role="img" aria-label="RepoHerder">
+  {HEAD}
 </svg>
 """
 

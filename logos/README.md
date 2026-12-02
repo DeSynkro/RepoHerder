@@ -7,8 +7,8 @@ strip `<style>` elements.
 
 The generated brand assets are:
 
-- `icon.svg`, `logo.svg` — the dog head on a blue app tile
-- `favicon.svg` — just the puppy's head, cropped tight
+- `icon.svg`, `logo.svg` — just the dog head, cropped tight
+- `favicon.svg` — the same head at favicon size
 - `banner.svg` — the full dog with the wordmark and a small sync line
 - `lockup.svg`, `lockup-dark.svg` — horizontal lockups
 - `lockup-auth.svg`, `lockup-auth-dark.svg` — centred vertical lockups for the
