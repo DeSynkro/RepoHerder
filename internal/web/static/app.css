@@ -10,6 +10,7 @@
   --accent: #1f6f4a;
   --accent-strong: #155238;
   --accent-soft: #e2efe6;
+  --accent-2: #b98224;
   --danger: #9f3b2f;
   --danger-soft: #f8e6e2;
   --warn: #8a5a12;
@@ -35,6 +36,7 @@
     --accent: #74c69a;
     --accent-strong: #9adcb8;
     --accent-soft: #22392c;
+    --accent-2: #e0b875;
     --danger: #e28d80;
     --danger-soft: #3b2421;
     --warn: #e0b875;
@@ -47,6 +49,11 @@
 
 * {
   box-sizing: border-box;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--surface);
 }
 
 html {
@@ -153,9 +160,13 @@ h2 {
   padding: clamp(2rem, 6vw, 4.5rem) 0 clamp(1.8rem, 4vw, 3rem);
 }
 
+.hero h1 {
+  text-wrap: balance;
+}
+
 .eyebrow {
   margin-bottom: 0.7rem;
-  color: var(--accent);
+  color: var(--accent-2);
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -166,6 +177,7 @@ h2 {
   max-width: 62ch;
   color: var(--muted);
   font-size: 1.08rem;
+  text-wrap: pretty;
 }
 
 .muted {
@@ -181,6 +193,7 @@ h2 {
 }
 
 .add-card {
+  border-top: 3px solid var(--accent);
   margin-bottom: 2.4rem;
 }
 
@@ -272,7 +285,12 @@ input::placeholder {
   padding: 0.45rem 0.85rem;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   white-space: nowrap;
+}
+
+.button:active {
+  transform: translateY(1px);
 }
 
 .button:hover {
@@ -385,6 +403,11 @@ input::placeholder {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 1rem 1.1rem;
+  transition: border-color 120ms ease;
+}
+
+.repo-card:hover {
+  border-color: var(--line-strong);
 }
 
 .repo-top {
@@ -420,6 +443,9 @@ input::placeholder {
 }
 
 .status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
   border-radius: 999px;
   font-size: 0.7rem;
   font-weight: 750;
@@ -427,6 +453,14 @@ input::placeholder {
   line-height: 1;
   padding: 0.32rem 0.5rem;
   text-transform: uppercase;
+}
+
+.status::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .status-ok,
@@ -536,6 +570,7 @@ input::placeholder {
 .auth-card {
   max-width: 32rem;
   margin: clamp(2rem, 8vw, 5rem) auto;
+  border-top: 3px solid var(--accent);
 }
 
 .stack-form {

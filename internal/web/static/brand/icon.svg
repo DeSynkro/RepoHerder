@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="RepoHerder icon">
+  <rect width="256" height="256" rx="56" fill="#1f6f4a"/>
+  <path d="M60 172c32-60 104-72 136-28" fill="none" stroke="#f5f3ed" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="76" cy="100" r="20" fill="#f5f3ed"/>
+  <circle cx="132" cy="80" r="20" fill="#f5f3ed"/>
+  <circle cx="188" cy="108" r="20" fill="#f5f3ed"/>
+  <path d="M76 120v20M132 100v20M188 128v20" stroke="#f5f3ed" stroke-width="12" stroke-linecap="round"/>
+</svg>

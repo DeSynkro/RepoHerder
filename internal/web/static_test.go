@@ -21,3 +21,22 @@ func TestStaticCSSIsServed(t *testing.T) {
 		t.Fatalf("Content-Type = %q, want text/css", contentType)
 	}
 }
+
+func TestBrandAssetsAreServed(t *testing.T) {
+	env := newTestEnv(t)
+	for _, path := range []string{
+		"/static/brand/favicon.svg",
+		"/static/brand/logo.svg",
+		"/static/brand/icon.svg",
+		"/static/brand/banner.svg",
+	} {
+		response, err := env.client.Get(env.server.URL + path)
+		if err != nil {
+			t.Fatalf("GET %s: %v", path, err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s = %d, want 200", path, response.StatusCode)
+		}
+	}
+}
