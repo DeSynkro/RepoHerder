@@ -127,9 +127,6 @@ func (s *Scheduler) RunOnce(ctx context.Context, now time.Time) {
 		workers.Add(1)
 		go func(id string) {
 			defer workers.Done()
-			s.sem <- struct{}{}
-			defer func() { <-s.sem }()
-
 			if err := s.syncRepo(ctx, id, now); err != nil && !errors.Is(err, ErrAlreadySyncing) {
 				s.logger.Warn("repository sync failed", "repo", id, "error", err)
 			}
@@ -163,6 +160,12 @@ func (s *Scheduler) syncRepo(ctx context.Context, id string, now time.Time) erro
 		delete(s.running, id)
 		s.mu.Unlock()
 	}()
+
+	// The worker limit applies to scheduled and manual syncs alike. Acquiring
+	// it after the per-repository lock means a duplicate manual click gets
+	// ErrAlreadySyncing immediately instead of waiting for a worker slot.
+	s.sem <- struct{}{}
+	defer func() { <-s.sem }()
 
 	repo, ok := s.store.Repo(id)
 	if !ok {

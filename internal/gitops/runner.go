@@ -295,6 +295,11 @@ func randomSuffix() (string, error) {
 	return hex.EncodeToString(raw[:]), nil
 }
 
+// ValidBranch reports whether a branch name is safe to pass to git.
+func ValidBranch(branch string) bool {
+	return validBranch(branch)
+}
+
 func validBranch(branch string) bool {
 	if branch == "" || len(branch) > 255 {
 		return false
