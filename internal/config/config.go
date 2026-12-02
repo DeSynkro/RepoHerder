@@ -12,9 +12,11 @@ import (
 	"time"
 )
 
-// Root is one directory the container is allowed to clone into.
+// Root is one directory the container is allowed to clone into. Label is the
+// host path shown in the UI when it differs from the container path.
 type Root struct {
-	Path string
+	Path  string
+	Label string
 }
 
 // Config is the complete runtime configuration.
@@ -72,7 +74,7 @@ func Load(getenv func(string) string) (Config, error) {
 		allowedHosts = []string{"github.com", "www.github.com"}
 	}
 
-	roots, err := loadRoots(getenv("REPOHERDER_ROOTS"), dataDir)
+	roots, err := loadRoots(getenv("REPOHERDER_ROOTS"), dataDir, getenv)
 	if err != nil {
 		return Config{}, err
 	}
@@ -139,12 +141,12 @@ func (c Config) DefaultRoot() Root {
 	return c.Roots[0]
 }
 
-func loadRoots(raw, dataDir string) ([]Root, error) {
+func loadRoots(raw, dataDir string, getenv func(string) string) ([]Root, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		// Keep checkouts beside the data directory instead of inside it. With
 		// the default ./data this puts them at ./repos in the project root.
-		return []Root{{Path: filepath.Join(filepath.Dir(dataDir), "repos")}}, nil
+		raw = filepath.Join(filepath.Dir(dataDir), "repos")
 	}
 
 	seen := make(map[string]bool)
@@ -167,6 +169,21 @@ func loadRoots(raw, dataDir string) ([]Root, error) {
 	}
 	if len(roots) == 0 {
 		return nil, fmt.Errorf("REPOHERDER_ROOTS does not contain a storage root")
+	}
+
+	// The Compose file mounts up to five host directories at fixed container
+	// paths. Only the slots with a host path configured become visible roots.
+	for index := 1; index <= 5; index++ {
+		hostPath := strings.TrimSpace(getenv(fmt.Sprintf("REPOHERDER_HOST_PATH_%d", index)))
+		if hostPath == "" {
+			continue
+		}
+		containerPath := fmt.Sprintf("/external/%d", index)
+		if seen[containerPath] {
+			continue
+		}
+		seen[containerPath] = true
+		roots = append(roots, Root{Path: containerPath, Label: hostPath})
 	}
 	return roots, nil
 }

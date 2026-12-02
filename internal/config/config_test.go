@@ -84,6 +84,31 @@ func TestLoadPublicURL(t *testing.T) {
 	}
 }
 
+func TestLoadExternalRoots(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := config.Load(env(map[string]string{
+		"REPOHERDER_DATA":        filepath.Join(dir, "data"),
+		"REPOHERDER_HOST_PATH_1": "/mnt/games",
+		"REPOHERDER_HOST_PATH_2": "/mnt/projects",
+		"REPOHERDER_HOST_PATH_3": "",
+		"REPOHERDER_HOST_PATH_4": "",
+		"REPOHERDER_HOST_PATH_5": "",
+	}))
+	if err != nil {
+		t.Fatalf("Load returned error: %v", err)
+	}
+
+	if len(cfg.Roots) != 3 {
+		t.Fatalf("Roots = %+v, want 3", cfg.Roots)
+	}
+	if cfg.Roots[1].Path != "/external/1" || cfg.Roots[1].Label != "/mnt/games" {
+		t.Fatalf("external root 1 = %+v", cfg.Roots[1])
+	}
+	if cfg.Roots[2].Path != "/external/2" || cfg.Roots[2].Label != "/mnt/projects" {
+		t.Fatalf("external root 2 = %+v", cfg.Roots[2])
+	}
+}
+
 func TestLoadRoots(t *testing.T) {
 	dir := t.TempDir()
 	cfg, err := config.Load(env(map[string]string{

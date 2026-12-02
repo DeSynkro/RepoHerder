@@ -78,7 +78,11 @@ explicit list, it is `repos/` beside `data/`, which is `./repos` in the default
 project layout. The default root is created automatically. Extra roots must
 already exist and be mounted in the container.
 
-The web UI only offers roots from `REPOHERDER_ROOTS`. It never accepts a
+Compose also mounts up to five optional host folders at `/external/1` through
+`/external/5`. Setting `REPOHERDER_HOST_PATH_1..5` in `.env` makes the matching
+container path a visible root, labelled with the host path.
+
+The web UI only offers roots from the configured environment. It never accepts a
 free-text host path. This keeps destination paths inside directories the
 operator deliberately mounted.
 

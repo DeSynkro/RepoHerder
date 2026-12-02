@@ -87,8 +87,8 @@ Use **Sort** to order by category, owner, repository name, status, last check or
 last update. **Compact** tightens the cards and hides the path. Sort and view
 choices are remembered in the browser.
 
-The **Password** link in the header changes the admin password and signs out
-every other session.
+The **Change password** link in the header changes the admin password and
+signs out every other session.
 
 Private repositories use the `GITHUB_TOKEN` value from `.env`. Public
 repositories do not need a token.
@@ -106,27 +106,30 @@ By default, state and checkouts are split into two project folders:
 
 Back up both `data/` and `repos/`.
 
-## Using another directory
+## Using a folder from your machine
 
-The container can only write to directories that are mounted into it. Add a
-volume to `docker-compose.yml`:
-
-```yaml
-volumes:
-  - ./data:/data
-  - ./repos:/repos
-  - /srv/projects:/projects
-```
-
-Then add the path to `.env`:
+You don’t need to edit `docker-compose.yml`. Paste full host paths into `.env`:
 
 ```dotenv
-REPOHERDER_ROOTS=/repos,/projects
+REPOHERDER_HOST_PATH_1=/mnt/games
+REPOHERDER_HOST_PATH_2=/home/you/projects
 ```
 
-Restart with `docker compose up -d`, refresh the page, and `/projects` appears
-in the **Save to** dropdown. The user running the container must be able to
-write to the host directory. Set `PUID` and `PGID` in `.env` to match its owner.
+Restart:
+
+```sh
+docker compose up -d
+```
+
+Those folders appear in the **Save to** dropdown as `/external/1` and
+`/external/2`, labelled with the host path. Up to five can be configured.
+Leave the others blank.
+
+The folder must already exist, and the container user (`PUID` / `PGID`) must be
+able to write to it. Subfolders inside a configured folder work normally.
+
+For more than five or custom mount points, keep using `REPOHERDER_ROOTS` plus a
+manual Compose volume.
 
 ## Configuration
 
@@ -137,6 +140,7 @@ write to the host directory. Set `PUID` and `PGID` in `.env` to match its owner.
 | `GITHUB_TOKEN` | empty | Optional token for private repositories |
 | `REPOHERDER_CHECK_INTERVAL` | `15m` | How often repositories are checked |
 | `REPOHERDER_ROOTS` | `/repos` | Comma-separated clone roots |
+| `REPOHERDER_HOST_PATH_1..5` | empty | Optional host folders shown as `/external/1..5` |
 | `REPOHERDER_ALLOWED_HOSTS` | `github.com,www.github.com` | Accepted repository hosts |
 | `REPOHERDER_PUBLIC_URL` | empty | Browser-facing URL when a proxy or tunnel changes `Host` |
 | `REPOHERDER_SECURE_COOKIES` | `false` | Set `true` when serving over HTTPS |

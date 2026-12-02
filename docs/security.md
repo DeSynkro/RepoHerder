@@ -35,8 +35,10 @@ inside the root and rejects symlinked components. Category names are limited to
 one safe path component; slashes, `..`, control characters and similar names
 are rejected. An existing destination is never overwritten.
 
-The web UI never accepts a free-text host path. To add a location, mount it in
-Docker Compose and add it to `REPOHERDER_ROOTS`.
+The web UI never accepts a free-text host path. To add a location, set
+`REPOHERDER_HOST_PATH_1..5` in `.env`; Compose mounts those paths at
+`/external/1..5`. For custom mounts, add the volume to Docker Compose and add
+the container path to `REPOHERDER_ROOTS`.
 
 ## Git
 

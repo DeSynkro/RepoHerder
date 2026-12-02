@@ -523,6 +523,12 @@ func TestHelpPageAndHeaderLink(t *testing.T) {
 	if !strings.Contains(dashboard, `href="/help"`) {
 		t.Fatal("dashboard does not link to the help page")
 	}
+	if !strings.Contains(dashboard, "Change password") {
+		t.Fatal("dashboard does not link to the password page")
+	}
+	if !strings.Contains(dashboard, "keeps it up to date") {
+		t.Fatal("hero copy was not shortened")
+	}
 
 	status, body := env.get(t, "/help")
 	if status != http.StatusOK {

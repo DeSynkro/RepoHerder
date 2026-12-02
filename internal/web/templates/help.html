@@ -60,14 +60,14 @@
   </section>
 
   <section class="card help-section">
-    <h2>Password</h2>
-    <p>Use <strong>Password</strong> in the header to change the admin password. The current password is required, and all other sessions are signed out.</p>
+    <h2>Change password</h2>
+    <p>Use <strong>Change password</strong> in the header. The current password is required, and all other sessions are signed out.</p>
   </section>
 
   <section class="card help-section">
     <h2>Storage</h2>
     <p>State lives in <code>data/</code>. Checkouts live in <code>repos/</code> by default.</p>
-    <p class="muted">To use another directory, mount it in <code>docker-compose.yml</code> and add it to <code>REPOHERDER_ROOTS</code>.</p>
+    <p class="muted">To use a folder from your machine, paste its full path into <code>.env</code> as <code>REPOHERDER_HOST_PATH_1</code> (up to <code>_5</code>), then run <code>docker compose up -d</code>. It appears in <strong>Save to</strong> as <code>/external/1</code>.</p>
   </section>
 
   <section class="card help-section">

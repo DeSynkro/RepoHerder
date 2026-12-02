@@ -2,7 +2,7 @@
 <section class="hero">
   <p class="eyebrow">Self-hosted repository keeper</p>
   <h1>Your repos, kept fresh.</h1>
-  <p class="lede">Paste a GitHub link. RepoHerder clones it, keeps its history, and fast-forwards it when the remote moves.</p>
+  <p class="lede">Paste a GitHub link. RepoHerder clones it and keeps it up to date.</p>
 </section>
 
 <section class="card add-card">
@@ -34,7 +34,7 @@
     <div class="field">
       <label for="repo-root">Save to</label>
       <select id="repo-root" name="root">
-        {{range .Roots}}<option value="{{.Path}}" {{if eq .Path $.DefaultRoot}}selected{{end}}>{{.Path}}</option>{{end}}
+        {{range .Roots}}<option value="{{.Path}}" {{if eq .Path $.DefaultRoot}}selected{{end}}>{{if .Label}}{{.Label}} ({{.Path}}){{else}}{{.Path}}{{end}}</option>{{end}}
       </select>
     </div>
     <button class="button button-primary add-button" type="submit">Add repository</button>

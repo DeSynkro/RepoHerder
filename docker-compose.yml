@@ -22,6 +22,11 @@ services:
       REPOHERDER_ALLOWED_HOSTS: "${REPOHERDER_ALLOWED_HOSTS:-github.com,www.github.com}"
       REPOHERDER_GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
       REPOHERDER_PUBLIC_URL: "${REPOHERDER_PUBLIC_URL:-}"
+      REPOHERDER_HOST_PATH_1: "${REPOHERDER_HOST_PATH_1:-}"
+      REPOHERDER_HOST_PATH_2: "${REPOHERDER_HOST_PATH_2:-}"
+      REPOHERDER_HOST_PATH_3: "${REPOHERDER_HOST_PATH_3:-}"
+      REPOHERDER_HOST_PATH_4: "${REPOHERDER_HOST_PATH_4:-}"
+      REPOHERDER_HOST_PATH_5: "${REPOHERDER_HOST_PATH_5:-}"
       REPOHERDER_SECURE_COOKIES: "${REPOHERDER_SECURE_COOKIES:-false}"
       HOME: /data
       TMPDIR: /data/tmp
@@ -29,9 +34,13 @@ services:
     volumes:
       - ./data:/data
       - ./repos:/repos
-      # Uncomment both this mount and REPOHERDER_ROOTS in .env to clone into
-      # a directory outside the project:
-      # - /srv/projects:/projects
+      # Optional host directories. Set REPOHERDER_HOST_PATH_1..5 in .env;
+      # unused slots point at ./repos and are ignored by the app.
+      - ${REPOHERDER_HOST_PATH_1:-./repos}:/external/1
+      - ${REPOHERDER_HOST_PATH_2:-./repos}:/external/2
+      - ${REPOHERDER_HOST_PATH_3:-./repos}:/external/3
+      - ${REPOHERDER_HOST_PATH_4:-./repos}:/external/4
+      - ${REPOHERDER_HOST_PATH_5:-./repos}:/external/5
     cap_drop:
       - ALL
     security_opt:
