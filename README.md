@@ -57,9 +57,10 @@ Your state stays in `./data` and your checkouts stay in `./repos`.
 
 The clone starts in the background. The dashboard shows the last check, current
 commit, category, local path and status. **Sync now** checks immediately;
-**Pause** stops the scheduled checks; the **Download** icon saves the last
-synced commit as a ZIP; **Remove** forgets the repository. The confirmation page
-has an optional checkbox to delete the local checkout too.
+**Pause** stops the scheduled checks; **Sync all** checks every active
+repository at once; the **Download** icon saves the last synced commit as a
+ZIP; **Remove** forgets the repository. The confirmation page has an optional
+checkbox to delete the local checkout too.
 
 ### Categories
 
@@ -142,6 +143,9 @@ write to the host directory. Set `PUID` and `PGID` in `.env` to match its owner.
 available. See [.env.example](.env.example).
 
 ## How updates work
+
+By default, each repository is checked every **15 minutes**. Change
+`REPOHERDER_CHECK_INTERVAL` in `.env` to adjust it, then restart the container.
 
 RepoHerder runs `git ls-remote` first. If the remote commit has not changed, it
 does nothing else. If it has changed, it fetches and runs a fast-forward-only

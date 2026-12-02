@@ -879,6 +879,72 @@ func TestChangePasswordRejectsWrongCurrent(t *testing.T) {
 	}
 }
 
+func (e *testEnv) waitForSync(t *testing.T) {
+	t.Helper()
+	select {
+	case <-e.syncer.called:
+	case <-time.After(2 * time.Second):
+		t.Fatal("sync was not triggered")
+	}
+}
+
+func TestDashboardShowsLastSyncedTimestamp(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+
+	checked := time.Date(2026, 12, 2, 12, 34, 56, 0, time.UTC)
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.LastUpdatedAt = checked
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, "Last synced") {
+		t.Fatal("last synced label is missing")
+	}
+	if !strings.Contains(body, "2026") {
+		t.Fatal("last synced timestamp is missing")
+	}
+	if !strings.Contains(body, "Checks every 15m") {
+		t.Fatal("check interval note is missing")
+	}
+}
+
+func TestSyncAllButtonAndAction(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	env.addRepoURL(t, "https://github.com/owner/one", "")
+	env.waitForSync(t)
+	env.addRepoURL(t, "https://github.com/owner/two", "")
+	env.waitForSync(t)
+
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, "/repos/sync-all") {
+		t.Fatal("Sync all button is missing")
+	}
+	csrf := extractCSRF(t, body)
+
+	repos := env.store.Repos()
+	if len(repos) != 2 {
+		t.Fatalf("repos = %d, want 2", len(repos))
+	}
+	if _, _, err := env.store.Update(repos[0].ID, func(current *store.Repo) {
+		current.Paused = true
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := env.syncer.count()
+
+	env.post(t, "/repos/sync-all", url.Values{"csrf": {csrf}})
+	env.waitForSync(t)
+
+	if got := env.syncer.count(); got != before+1 {
+		t.Fatalf("sync calls = %d, want %d (paused repo should be skipped)", got, before+1)
+	}
+}
+
 func TestDownloadButton(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)

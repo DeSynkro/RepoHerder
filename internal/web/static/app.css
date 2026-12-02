@@ -394,10 +394,20 @@ input::placeholder {
   margin: 0;
 }
 
+.check-note {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .section-tools {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.inline-form {
+  margin: 0;
 }
 
 .count {
@@ -500,7 +510,7 @@ input::placeholder {
   letter-spacing: 0.04em;
 }
 
-.repo-list-compact .repo-meta div:nth-child(3) {
+.repo-list-compact .repo-meta div:nth-child(4) {
   display: none;
 }
 
@@ -603,7 +613,7 @@ input::placeholder {
 
 .repo-meta {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: 0.7rem;
   margin: 0.85rem 0 0;
 }

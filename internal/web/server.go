@@ -92,6 +92,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/repos", s.handleRepoFragment)
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("POST /repos", s.requireAuth(s.handleAddRepo))
+	mux.HandleFunc("POST /repos/sync-all", s.requireAuth(s.handleSyncAll))
 	mux.HandleFunc("GET /repos/{id}/delete", s.requireAuth(s.handleDeleteGet))
 	mux.HandleFunc("POST /repos/{id}/delete", s.requireAuth(s.handleDeletePost))
 	mux.HandleFunc("GET /repos/{id}/download", s.requireAuth(s.handleDownload))
@@ -132,6 +133,7 @@ func parseTemplates() map[string]*template.Template {
 		"statusLabel": statusLabel,
 		"statusClass": statusClass,
 		"timeAgo":     timeAgo,
+		"formatTime":  formatTime,
 		"shortCommit": shortCommit,
 	}
 
@@ -182,6 +184,26 @@ func statusClass(status string) string {
 		return "status-" + status
 	default:
 		return "status-queued"
+	}
+}
+
+const timestampLayout = "2006-01-02 15:04:05 MST"
+
+func formatTime(value time.Time) string {
+	if value.IsZero() {
+		return "never"
+	}
+	return value.Local().Format(timestampLayout)
+}
+
+func intervalLabel(value time.Duration) string {
+	switch {
+	case value%time.Hour == 0:
+		return strconv.Itoa(int(value.Hours())) + "h"
+	case value%time.Minute == 0:
+		return strconv.Itoa(int(value.Minutes())) + "m"
+	default:
+		return value.String()
 	}
 }
 

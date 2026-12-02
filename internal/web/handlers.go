@@ -442,6 +442,34 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 	redirectWith(w, r, "/", message, "")
 }
 
+func (s *Server) handleSyncAll(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	count := 0
+	for _, repo := range s.store.Repos() {
+		if repo.Paused {
+			continue
+		}
+		count++
+		go s.syncOne(repo.ID)
+	}
+
+	if count == 0 {
+		redirectWith(w, r, "/", "No active repositories to sync.", "")
+		return
+	}
+	redirectWith(w, r, "/", fmt.Sprintf("Sync started for %d repositories.", count), "")
+}
+
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	if !parseForm(w, r) {
 		return

@@ -23,21 +23,22 @@ const (
 type sessionContextKey struct{}
 
 type pageData struct {
-	Title       string
-	LoggedIn    bool
-	CSRF        string
-	Roots       []config.Root
-	DefaultRoot string
-	Categories  []string
-	Repos       []store.Repo
-	Repo        store.Repo
-	Sort        string
-	View        string
-	Compact     bool
-	Query       string
-	Notice      string
-	Error       string
-	Version     string
+	Title         string
+	LoggedIn      bool
+	CSRF          string
+	Roots         []config.Root
+	DefaultRoot   string
+	Categories    []string
+	Repos         []store.Repo
+	Repo          store.Repo
+	Sort          string
+	View          string
+	Compact       bool
+	Query         string
+	CheckInterval string
+	Notice        string
+	Error         string
+	Version       string
 }
 
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
@@ -223,12 +224,13 @@ func parseForm(w http.ResponseWriter, r *http.Request) bool {
 
 func (s *Server) baseData(r *http.Request, title string) pageData {
 	return pageData{
-		Title:       title,
-		Roots:       s.cfg.Roots,
-		DefaultRoot: s.cfg.DefaultRoot().Path,
-		Notice:      queryMessage(r, "notice"),
-		Error:       queryMessage(r, "error"),
-		Version:     Version,
+		Title:         title,
+		Roots:         s.cfg.Roots,
+		DefaultRoot:   s.cfg.DefaultRoot().Path,
+		Notice:        queryMessage(r, "notice"),
+		Error:         queryMessage(r, "error"),
+		Version:       Version,
+		CheckInterval: intervalLabel(s.cfg.CheckInterval),
 	}
 }
 

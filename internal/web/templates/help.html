@@ -28,7 +28,8 @@
   </section>
 
   <section class="card help-section">
-    <h2>Status</h2>
+    <h2>Checks and status</h2>
+    <p>Each repository is checked every <strong>15 minutes</strong> by default. Change <code>REPOHERDER_CHECK_INTERVAL</code> in <code>.env</code> to adjust it, then restart the container.</p>
     <dl class="help-statuses">
       <div><dt>Queued</dt><dd>Waiting for the first clone or the next attempt.</dd></div>
       <div><dt>Cloning</dt><dd>The first checkout is being downloaded.</dd></div>
@@ -51,7 +52,7 @@
     <h2>Actions</h2>
     <ul>
       <li><strong>Download icon</strong> saves the last synced commit as a ZIP archive.</li>
-      <li><strong>Sync now</strong> checks that repository immediately.</li>
+      <li><strong>Sync now</strong> checks that repository immediately. <strong>Sync all</strong> checks every active repository and skips paused ones.</li>
       <li><strong>Pause</strong> stops scheduled checks. Sync now still works.</li>
       <li><strong>Remove</strong> forgets the repository. You can also tick the box to delete its local checkout.</li>
     </ul>
