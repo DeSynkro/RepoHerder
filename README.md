@@ -239,6 +239,7 @@ Read [docs/security.md](docs/security.md) before exposing the UI beyond your LAN
 - [Security](docs/security.md)
 - [Development](docs/development.md)
 - [Notes and future ideas](docs/notes.md)
+- [TODO](docs/TODO.md)
 
 ## License
 
