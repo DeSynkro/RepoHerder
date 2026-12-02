@@ -219,6 +219,10 @@ instead of silently starting empty.
   seconds.
 - Manrope is the interface face; OpenMono is used for branches, commit IDs,
   paths and other machine metadata.
+- A theme toggle stores light or dark in the browser; the system preference is
+  the default when no choice has been made.
+- Action results appear as bottom-left toasts. Sync and pause actions refresh
+  the dashboard in place so the page keeps its scroll position.
 - Search by category, owner, name, path or status.
 - Sort by category, owner, name, status, last check or last update; choose a
   comfortable or compact list. Both preferences are stored in a browser cookie.

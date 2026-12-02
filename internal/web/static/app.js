@@ -199,6 +199,8 @@
     }
   }
 
+  window.repoHerderRefresh = () => load(currentSort, currentView, currentQuery, false);
+
   function start() {
     if (!timer) {
       timer = window.setInterval(() => {
