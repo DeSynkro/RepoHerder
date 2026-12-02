@@ -1,0 +1,383 @@
+package web
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/desynkro/repoherder/internal/config"
+	"github.com/desynkro/repoherder/internal/gitops"
+	"github.com/desynkro/repoherder/internal/giturl"
+	"github.com/desynkro/repoherder/internal/storage"
+	"github.com/desynkro/repoherder/internal/store"
+)
+
+func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte("ok\n"))
+}
+
+func (s *Server) handleSetupGet(w http.ResponseWriter, r *http.Request) {
+	if s.store.AdminHash() != "" {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	data := s.baseData(r, "Setup")
+	data.CSRF = s.ensureCSRFCookie(w, r)
+	s.render(w, "setup.html", http.StatusOK, data)
+}
+
+func (s *Server) handleSetupPost(w http.ResponseWriter, r *http.Request) {
+	if s.store.AdminHash() != "" {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if !s.checkDoubleCSRF(r) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+
+	password := r.FormValue("password")
+	confirm := r.FormValue("confirm")
+	switch {
+	case len(password) < 12:
+		s.renderSetupError(w, r, "Password must be at least 12 characters.")
+		return
+	case password != confirm:
+		s.renderSetupError(w, r, "The passwords do not match.")
+		return
+	}
+
+	hash, err := s.hashPassword(password)
+	if err != nil {
+		s.logger.Error("hash admin password", "error", err)
+		s.renderSetupError(w, r, "Could not store the password. Check the server log.")
+		return
+	}
+	if err := s.store.SetAdminHash(hash); err != nil {
+		s.logger.Error("store admin password", "error", err)
+		s.renderSetupError(w, r, "Could not save the admin account. Check the server log.")
+		return
+	}
+
+	redirectWith(w, r, "/login", "Admin account created. Log in.", "")
+}
+
+func (s *Server) renderSetupError(w http.ResponseWriter, r *http.Request, message string) {
+	data := s.baseData(r, "Setup")
+	data.CSRF = s.ensureCSRFCookie(w, r)
+	data.Error = message
+	s.render(w, "setup.html", http.StatusOK, data)
+}
+
+func (s *Server) handleLoginGet(w http.ResponseWriter, r *http.Request) {
+	if s.store.AdminHash() == "" {
+		http.Redirect(w, r, "/setup", http.StatusSeeOther)
+		return
+	}
+	if _, ok := s.sessionFromRequest(r); ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	data := s.baseData(r, "Log in")
+	data.CSRF = s.ensureCSRFCookie(w, r)
+	s.render(w, "login.html", http.StatusOK, data)
+}
+
+func (s *Server) handleLoginPost(w http.ResponseWriter, r *http.Request) {
+	if s.store.AdminHash() == "" {
+		http.Redirect(w, r, "/setup", http.StatusSeeOther)
+		return
+	}
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if !s.checkDoubleCSRF(r) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+
+	key := clientIP(r)
+	if !s.limiter.Allowed(key) {
+		s.renderLoginError(w, r, "Too many attempts. Try again in 15 minutes.", http.StatusTooManyRequests)
+		return
+	}
+
+	if !s.verifyPassword(s.store.AdminHash(), r.FormValue("password")) {
+		s.limiter.Fail(key)
+		s.renderLoginError(w, r, "Incorrect password.", http.StatusUnauthorized)
+		return
+	}
+
+	s.limiter.Reset(key)
+	created := s.sessions.Create(sessionTTL)
+	s.setSessionCookie(w, created.Token)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (s *Server) renderLoginError(w http.ResponseWriter, r *http.Request, message string, status int) {
+	data := s.baseData(r, "Log in")
+	data.CSRF = s.ensureCSRFCookie(w, r)
+	data.Error = message
+	s.render(w, "login.html", status, data)
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	if cookie, err := r.Cookie(sessionCookieName); err == nil {
+		s.sessions.Delete(cookie.Value)
+	}
+	s.clearSessionCookie(w)
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
+}
+
+func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
+	if s.store.AdminHash() == "" {
+		http.Redirect(w, r, "/setup", http.StatusSeeOther)
+		return
+	}
+	found, ok := s.sessionFromRequest(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+
+	data := s.baseData(r, "Repositories")
+	data.LoggedIn = true
+	data.CSRF = found.CSRF
+	data.Repos = s.store.Repos()
+	s.render(w, "index.html", http.StatusOK, data)
+}
+
+func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	rawURL := strings.TrimSpace(r.FormValue("url"))
+	branch := strings.TrimSpace(r.FormValue("branch"))
+	rootPath := strings.TrimSpace(r.FormValue("root"))
+
+	root, ok := findRoot(s.cfg.Roots, rootPath)
+	if !ok {
+		redirectWith(w, r, "/", "", "Choose a storage root that is mounted in the container.")
+		return
+	}
+	if branch != "" && !gitops.ValidBranch(branch) {
+		redirectWith(w, r, "/", "", "That branch name contains characters RepoHerder does not allow.")
+		return
+	}
+
+	ref, err := giturl.Parse(rawURL, s.cfg.AllowedHosts)
+	if err != nil {
+		redirectWith(w, r, "/", "", err.Error())
+		return
+	}
+
+	destination, err := storage.SafeJoin(root.Path, ref.Owner, ref.Name)
+	if err != nil {
+		redirectWith(w, r, "/", "", err.Error())
+		return
+	}
+	if err := storage.CheckDestination(destination); err != nil {
+		redirectWith(w, r, "/", "", err.Error())
+		return
+	}
+
+	for _, existing := range s.store.Repos() {
+		if strings.EqualFold(existing.URL, ref.URL) || existing.Path == destination {
+			redirectWith(w, r, "/", "", "That repository is already tracked.")
+			return
+		}
+	}
+
+	now := s.now().UTC()
+	repo := store.Repo{
+		ID:          newRepoID(),
+		URL:         ref.URL,
+		Owner:       ref.Owner,
+		Name:        ref.Name,
+		Branch:      branch,
+		Root:        root.Path,
+		Path:        destination,
+		AddedAt:     now,
+		Status:      "queued",
+		NextCheckAt: now,
+	}
+	if err := s.store.Add(repo); err != nil {
+		redirectWith(w, r, "/", "", err.Error())
+		return
+	}
+
+	go s.syncOne(repo.ID)
+	redirectWith(w, r, "/", fmt.Sprintf("Added %s/%s. Cloning in the background.", ref.Owner, ref.Name), "")
+}
+
+func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	id := r.PathValue("id")
+	repo, ok := s.store.Repo(id)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+
+	paused := !repo.Paused
+	if _, _, err := s.store.Update(id, func(current *store.Repo) {
+		current.Paused = paused
+	}); err != nil {
+		http.Error(w, "could not update repository", http.StatusInternalServerError)
+		return
+	}
+
+	message := "Repository resumed."
+	if paused {
+		message = "Repository paused."
+	}
+	redirectWith(w, r, "/", message, "")
+}
+
+func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	id := r.PathValue("id")
+	if _, ok := s.store.Repo(id); !ok {
+		http.NotFound(w, r)
+		return
+	}
+
+	go s.syncOne(id)
+	redirectWith(w, r, "/", "Sync started.", "")
+}
+
+func (s *Server) handleDeleteGet(w http.ResponseWriter, r *http.Request) {
+	found, ok := sessionFromContext(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	repo, ok := s.store.Repo(r.PathValue("id"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+
+	data := s.baseData(r, "Remove repository")
+	data.LoggedIn = true
+	data.CSRF = found.CSRF
+	data.Repo = repo
+	s.render(w, "delete.html", http.StatusOK, data)
+}
+
+func (s *Server) handleDeletePost(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	id := r.PathValue("id")
+	repo, ok := s.store.Repo(id)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if _, err := s.store.Remove(id); err != nil {
+		http.Error(w, "could not remove repository", http.StatusInternalServerError)
+		return
+	}
+
+	redirectWith(w, r, "/", fmt.Sprintf("Removed %s/%s from RepoHerder. The local files were left alone.", repo.Owner, repo.Name), "")
+}
+
+func (s *Server) syncOne(id string) {
+	timeout := s.cfg.GitTimeout + time.Minute
+	if timeout < time.Minute {
+		timeout = 10 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	if err := s.sync.SyncRepo(ctx, id); err != nil {
+		s.logger.Warn("manual sync failed", "repo", id, "error", err)
+	}
+}
+
+func findRoot(roots []config.Root, path string) (config.Root, bool) {
+	if strings.TrimSpace(path) == "" {
+		if len(roots) == 0 {
+			return config.Root{}, false
+		}
+		return roots[0], true
+	}
+	for _, root := range roots {
+		if root.Path == path {
+			return root, true
+		}
+	}
+	return config.Root{}, false
+}
+
+func newRepoID() string {
+	var raw [8]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		panic("repoherder: crypto/rand failed: " + err.Error())
+	}
+	return hex.EncodeToString(raw[:])
+}

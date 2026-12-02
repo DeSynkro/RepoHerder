@@ -1,0 +1,92 @@
+{{define "content"}}
+<section class="hero">
+  <p class="eyebrow">Self-hosted repository keeper</p>
+  <h1>Your repos, kept fresh.</h1>
+  <p class="lede">Paste a GitHub link. RepoHerder clones it, keeps its history, and fast-forwards it when the remote moves.</p>
+</section>
+
+<section class="card add-card">
+  <div class="card-heading">
+    <div>
+      <h2>Add a repository</h2>
+      <p>HTTPS GitHub links only. Private repositories use the token in your environment.</p>
+    </div>
+  </div>
+
+  <form method="post" action="/repos" class="add-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="field field-grow">
+      <label for="repo-url">Repository URL</label>
+      <input id="repo-url" name="url" type="url" placeholder="https://github.com/owner/repo" autocomplete="url" required>
+    </div>
+    <div class="field">
+      <label for="repo-branch">Branch <span class="optional">optional</span></label>
+      <input id="repo-branch" name="branch" type="text" placeholder="default">
+    </div>
+    <div class="field">
+      <label for="repo-root">Save to</label>
+      <select id="repo-root" name="root">
+        {{range .Roots}}<option value="{{.Path}}" {{if eq .Path $.DefaultRoot}}selected{{end}}>{{.Path}}</option>{{end}}
+      </select>
+    </div>
+    <button class="button button-primary add-button" type="submit">Add repository</button>
+  </form>
+
+  <p class="hint">To use another directory, mount it in <code>docker-compose.yml</code> and add it to <code>REPOHERDER_ROOTS</code>. The container can only write to directories it has been given.</p>
+</section>
+
+<section class="repos">
+  <div class="section-heading">
+    <h2>Repositories</h2>
+    <div class="section-tools">
+      <span class="count">{{len .Repos}}</span>
+      <a class="button button-quiet" href="/">Refresh</a>
+    </div>
+  </div>
+
+  {{if .Repos}}
+  <ul class="repo-list">
+    {{range .Repos}}
+    <li class="repo-card">
+      <div class="repo-top">
+        <div class="repo-name">
+          <a href="{{.URL}}" target="_blank" rel="noreferrer noopener">{{.Owner}}/{{.Name}}</a>
+          {{if .Paused}}
+          <span class="status status-paused">Paused</span>
+          {{else}}
+          <span class="status {{statusClass .Status}}">{{statusLabel .Status}}</span>
+          {{end}}
+        </div>
+        <span class="repo-branch">{{if .Branch}}{{.Branch}}{{else}}default{{end}}</span>
+      </div>
+
+      <dl class="repo-meta">
+        <div><dt>Last check</dt><dd>{{if .LastCheckedAt.IsZero}}never{{else}}{{timeAgo .LastCheckedAt}}{{end}}</dd></div>
+        <div><dt>Last commit</dt><dd>{{if .LastCommit}}<code>{{shortCommit .LastCommit}}</code>{{else}}—{{end}}</dd></div>
+        <div><dt>Path</dt><dd><code class="path">{{.Path}}</code></dd></div>
+      </dl>
+
+      {{if .Message}}<p class="repo-message">{{.Message}}</p>{{end}}
+
+      <div class="repo-actions">
+        <form method="post" action="/repos/{{.ID}}/sync">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <button class="button button-small" type="submit">Sync now</button>
+        </form>
+        <form method="post" action="/repos/{{.ID}}/pause">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <button class="button button-small button-quiet" type="submit">{{if .Paused}}Resume{{else}}Pause{{end}}</button>
+        </form>
+        <a class="button button-small button-danger-quiet" href="/repos/{{.ID}}/delete">Remove</a>
+      </div>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <div class="empty">
+    <p>No repositories yet.</p>
+    <p>Paste a GitHub link above to get started.</p>
+  </div>
+  {{end}}
+</section>
+{{end}}

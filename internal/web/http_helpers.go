@@ -1,0 +1,202 @@
+package web
+
+import (
+	"context"
+	"crypto/subtle"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/desynkro/repoherder/internal/config"
+	"github.com/desynkro/repoherder/internal/store"
+)
+
+const (
+	sessionCookieName = "repoherder_session"
+	csrfCookieName    = "repoherder_csrf"
+	sessionTTL        = 12 * time.Hour
+	csrfTTL           = time.Hour
+	maxFormBytes      = 64 << 10
+)
+
+type sessionContextKey struct{}
+
+type pageData struct {
+	Title       string
+	LoggedIn    bool
+	CSRF        string
+	Roots       []config.Root
+	DefaultRoot string
+	Repos       []store.Repo
+	Repo        store.Repo
+	Notice      string
+	Error       string
+	Version     string
+}
+
+func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		found, ok := s.sessionFromRequest(r)
+		if !ok {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+		ctx := context.WithValue(r.Context(), sessionContextKey{}, found)
+		next(w, r.WithContext(ctx))
+	}
+}
+
+func (s *Server) sessionFromRequest(r *http.Request) (session, bool) {
+	cookie, err := r.Cookie(sessionCookieName)
+	if err != nil {
+		return session{}, false
+	}
+	return s.sessions.Get(cookie.Value)
+}
+
+func sessionFromContext(r *http.Request) (session, bool) {
+	found, ok := r.Context().Value(sessionContextKey{}).(session)
+	return found, ok
+}
+
+func (s *Server) setSessionCookie(w http.ResponseWriter, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   s.cfg.SecureCookies,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   int(sessionTTL.Seconds()),
+		Expires:  s.now().Add(sessionTTL),
+	})
+}
+
+func (s *Server) clearSessionCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   s.cfg.SecureCookies,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   -1,
+		Expires:  time.Unix(1, 0),
+	})
+}
+
+func (s *Server) csrfCookieValue(r *http.Request) string {
+	cookie, err := r.Cookie(csrfCookieName)
+	if err != nil || len(cookie.Value) < 32 {
+		return ""
+	}
+	return cookie.Value
+}
+
+func (s *Server) ensureCSRFCookie(w http.ResponseWriter, r *http.Request) string {
+	if value := s.csrfCookieValue(r); value != "" {
+		return value
+	}
+	value := randomToken()
+	http.SetCookie(w, &http.Cookie{
+		Name:     csrfCookieName,
+		Value:    value,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   s.cfg.SecureCookies,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   int(csrfTTL.Seconds()),
+		Expires:  s.now().Add(csrfTTL),
+	})
+	return value
+}
+
+func (s *Server) checkDoubleCSRF(r *http.Request) bool {
+	cookie := s.csrfCookieValue(r)
+	form := r.FormValue("csrf")
+	if cookie == "" || form == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(cookie), []byte(form)) == 1
+}
+
+func (s *Server) checkAuthCSRF(w http.ResponseWriter, r *http.Request) (session, bool) {
+	found, ok := sessionFromContext(r)
+	if !ok {
+		http.Error(w, "not logged in", http.StatusUnauthorized)
+		return session{}, false
+	}
+	form := r.FormValue("csrf")
+	if form == "" || subtle.ConstantTimeCompare([]byte(found.CSRF), []byte(form)) != 1 {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return session{}, false
+	}
+	return found, true
+}
+
+func (s *Server) sameOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin != "" {
+		parsed, err := url.Parse(origin)
+		return err == nil && strings.EqualFold(parsed.Host, r.Host)
+	}
+	referer := r.Header.Get("Referer")
+	if referer != "" {
+		parsed, err := url.Parse(referer)
+		return err == nil && strings.EqualFold(parsed.Host, r.Host)
+	}
+	// Non-browser clients (curl, tests) do not send either header. They still
+	// need a valid CSRF token, so this is not a bypass.
+	return true
+}
+
+func parseForm(w http.ResponseWriter, r *http.Request) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+func (s *Server) baseData(r *http.Request, title string) pageData {
+	return pageData{
+		Title:       title,
+		Roots:       s.cfg.Roots,
+		DefaultRoot: s.cfg.DefaultRoot().Path,
+		Notice:      queryMessage(r, "notice"),
+		Error:       queryMessage(r, "error"),
+		Version:     Version,
+	}
+}
+
+func queryMessage(r *http.Request, key string) string {
+	value := strings.TrimSpace(r.URL.Query().Get(key))
+	if len(value) > 300 {
+		value = value[:300] + "..."
+	}
+	return value
+}
+
+func (s *Server) render(w http.ResponseWriter, page string, status int, data pageData) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	if err := s.pages[page].ExecuteTemplate(w, "layout", data); err != nil {
+		s.logger.Error("render page", "page", page, "error", err)
+	}
+}
+
+func redirectWith(w http.ResponseWriter, r *http.Request, path, notice, problem string) {
+	values := url.Values{}
+	if notice != "" {
+		values.Set("notice", notice)
+	}
+	if problem != "" {
+		values.Set("error", problem)
+	}
+	if len(values) > 0 {
+		path += "?" + values.Encode()
+	}
+	http.Redirect(w, r, path, http.StatusSeeOther)
+}

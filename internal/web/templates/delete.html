@@ -1,0 +1,14 @@
+{{define "content"}}
+<section class="auth-card card">
+  <p class="eyebrow">Remove repository</p>
+  <h1>{{.Repo.Owner}}/{{.Repo.Name}}</h1>
+  <p>This removes the repository from RepoHerder. It does <strong>not</strong> delete the local files.</p>
+  <p class="path-line">The checkout will stay at <code class="path">{{.Repo.Path}}</code>.</p>
+
+  <form method="post" action="/repos/{{.Repo.ID}}/delete" class="stack-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button class="button button-danger" type="submit">Remove from RepoHerder</button>
+  </form>
+  <p class="cancel"><a href="/">Cancel</a></p>
+</section>
+{{end}}

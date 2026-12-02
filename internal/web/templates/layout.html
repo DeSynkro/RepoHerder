@@ -1,0 +1,38 @@
+{{define "layout"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · RepoHerder</title>
+  <meta name="description" content="Keep local copies of your favorite GitHub repositories up to date.">
+  <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="RepoHerder home">
+      <img src="/static/brand/logo.svg" alt="" width="30" height="30">
+      <span>RepoHerder</span>
+    </a>
+    {{if .LoggedIn}}
+    <form method="post" action="/logout" class="logout-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button class="button button-quiet" type="submit">Log out</button>
+    </form>
+    {{end}}
+  </header>
+
+  <main class="shell">
+    {{if .Error}}<div class="flash flash-error" role="alert">{{.Error}}</div>{{end}}
+    {{if .Notice}}<div class="flash flash-ok" role="status">{{.Notice}}</div>{{end}}
+    {{template "content" .}}
+  </main>
+
+  <footer class="footer">
+    <span>No telemetry. Your repositories stay on this machine.</span>
+    <span class="version">v{{.Version}}</span>
+  </footer>
+</body>
+</html>
+{{end}}

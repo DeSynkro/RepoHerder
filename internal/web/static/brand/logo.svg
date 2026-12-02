@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RepoHerder">
+  <rect width="64" height="64" rx="14" fill="#1f6f4a"/>
+  <path d="M15 43c8-15 26-18 34-7" fill="none" stroke="#f5f3ed" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="19" cy="25" r="5" fill="#f5f3ed"/>
+  <circle cx="33" cy="20" r="5" fill="#f5f3ed"/>
+  <circle cx="47" cy="27" r="5" fill="#f5f3ed"/>
+  <path d="M19 30v5M33 25v5M47 32v5" stroke="#f5f3ed" stroke-width="3" stroke-linecap="round"/>
+</svg>
