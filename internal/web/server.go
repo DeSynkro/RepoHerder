@@ -20,7 +20,7 @@ import (
 
 // Version is shown in the footer. The release build can replace it with
 // -ldflags "-X .../internal/web.Version=..."
-var Version = "1.0.1"
+var Version = "1.0.2"
 
 //go:embed templates/*.html static
 var assets embed.FS

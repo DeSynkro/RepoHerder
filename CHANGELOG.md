@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.2 — 2026-12-02
+
+### Fixes and improvements
+
+- The replace warning is now an overlay over the dashboard, with a dimmed and
+  blurred background.
+- Added a backup option, ticked by default, that keeps the old folder as
+  `<name>.bak` instead of deleting it after a successful clone.
+- The backup is restored automatically when the replacement clone fails.
+- The delete confirmation is now an overlay over the dashboard, matching the
+  replace confirmation.
+- Updated the documentation.
+
 ## 1.0.1 — 2026-12-02
 
 ### Fixes and small improvements
