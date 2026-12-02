@@ -1,6 +1,11 @@
 # RepoHerder v1 Implementation Plan
 
-**Goal:** Build a single-service, Go web app that clones GitHub repositories into local directories and keeps them fast-forwarded on a schedule.
+> **Historical:** this is the original 0.1.0 implementation plan, kept for
+> reference. The 1.0 app adds GitLab, Codeberg and self-hosted hosts, categories,
+> custom directories, the branded dashboard, themes and a live overview.
+
+**Original goal:** Build a single-service, Go web app that clones GitHub
+repositories into local directories and keeps them fast-forwarded on a schedule.
 
 **Architecture:** One static Go binary embeds server-rendered templates and CSS. A JSON state file stores repositories and status. A scheduler polls `git ls-remote`, and a small git wrapper performs clone/fetch/fast-forward through `os/exec` without a shell.
 
@@ -13,7 +18,9 @@
 - Runtime state lives under `data/` and checkouts under `repos/` by default; no loose project files.
 - One Docker Compose service; `docker compose up -d --build` must be the start command.
 - No JavaScript required for core actions. No telemetry, analytics, CDNs or external fonts.
-- GitHub-only v1. HTTPS-only repository URLs. Full clone of one branch with history.
+- Original scope: GitHub-only. The current app supports GitHub, GitLab,
+  Codeberg and self-hosted hosts. HTTPS-only repository URLs. Full clone of one
+  branch with history.
 - Never overwrite local changes, local commits or a diverged history.
 - All documents live under `docs/`, except `README.md` and `LICENSE`.
 - Commit messages use past tense, for example `Added repository URL validation.`
@@ -572,7 +579,9 @@ Trimmed version of the Pipeweaver layout: banner, tagline, short description, qu
 
 - [ ] **Step 6: Add the Makefile, license and version**
 
-Make targets `build`, `test`, `vet` and `run`, with local Go caches under `.cache/`. GPL-3.0-only license. `VERSION` starts at `0.1.0`.
+Make targets `build`, `test`, `vet` and `run`, with local Go caches under
+`.cache/`. GPL-3.0-only license. `VERSION` started at `0.1.0`; the current release is
+`1.0.0`.
 
 - [ ] **Step 7: Run the final checks**
 

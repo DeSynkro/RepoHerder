@@ -659,18 +659,40 @@ svg {
   width: 16px;
 }
 
-.theme-toggle {
-  padding: 0;
-}
-
-.theme-icon {
+.theme-switch {
   align-items: center;
-  justify-content: center;
+  background: var(--surface-2);
+  border-radius: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
 }
 
-.theme-icon svg {
-  height: 16px;
-  width: 16px;
+.theme-switch form {
+  margin: 0;
+}
+
+.theme-switch .icon-button {
+  border-radius: 6px;
+  color: var(--ink-3);
+  height: 26px;
+  width: 26px;
+}
+
+.theme-switch .icon-button:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.theme-switch .icon-button.active {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+}
+
+.theme-switch svg {
+  height: 15px;
+  width: 15px;
 }
 
 .auth-theme {
@@ -1090,7 +1112,13 @@ svg {
   gap: 4px 16px;
   grid-template-columns: minmax(0, 1fr) 132px auto;
   padding: 16px 20px;
+  scroll-margin-top: 80px;
   transition: background-color 140ms var(--ease);
+}
+
+#repositories,
+#add-repository {
+  scroll-margin-top: 80px;
 }
 
 .repo-row:last-child {
@@ -1855,7 +1883,7 @@ body.is-app .toast-stack {
 }
 
 .toast {
-  animation: toast-in 240ms var(--ease);
+  animation: toast-in 240ms var(--ease), toast-out 480ms var(--ease) 4.5s forwards;
   background: var(--surface);
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
@@ -1875,12 +1903,6 @@ body.is-app .toast-stack {
   border-left-color: var(--success);
 }
 
-.toast-hide {
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 240ms var(--ease), transform 240ms var(--ease);
-}
-
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -1892,13 +1914,17 @@ body.is-app .toast-stack {
   }
 }
 
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+    visibility: hidden;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .toast {
     animation: none;
-  }
-
-  .toast-hide {
-    transition: none;
   }
 }
 
@@ -2147,30 +2173,4 @@ body.is-app .toast-stack {
 :root[data-theme="dark"] .button-danger,
 :root[data-theme="dark"] .button-danger:hover {
   color: #0b111b;
-}
-
-.theme-icon-sun {
-  display: none;
-}
-
-.theme-icon-moon {
-  display: flex;
-}
-
-:root[data-theme="dark"] .theme-icon-sun {
-  display: flex;
-}
-
-:root[data-theme="dark"] .theme-icon-moon {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .theme-icon-sun {
-    display: flex;
-  }
-
-  :root:not([data-theme="light"]) .theme-icon-moon {
-    display: none;
-  }
 }

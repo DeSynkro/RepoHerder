@@ -2,7 +2,7 @@
 {{if .Repos}}
 <ul class="repo-list{{if .Compact}} repo-list-compact{{end}}">
   {{range .Repos}}
-  <li class="repo-row">
+  <li class="repo-row" id="repo-{{.ID}}">
     <div class="repo-identity">
       <div class="repo-name">
         {{if .Category}}<span class="repo-category">{{.Category}}</span>{{end}}

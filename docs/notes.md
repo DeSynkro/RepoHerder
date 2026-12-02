@@ -33,7 +33,9 @@ one page.
   refreshes the repository list; CSS handles the presentation.
 - **Default branch only**: a normal checkout with full history. All-branch
   mirroring is a separate feature.
-- **GitHub only in v1**: strict URL validation is easier to reason about.
+- **Host allowlist over forge-specific code**: one HTTPS parser handles GitHub,
+  GitLab, Codeberg and self-hosted servers, with nested groups where the host
+  supports them.
 - **Remove keeps files by default**: the confirmation page offers an explicit
   delete-checkout checkbox, with the path re-checked before deletion.
 - **Dirty and diverged repositories are never rewritten**: the app reports and
@@ -41,11 +43,10 @@ one page.
 
 ## Future ideas
 
-- GitLab, Gitea, Forgejo and generic HTTPS Git sources behind an allowlist.
 - Per-repository intervals.
 - Optional all-branch and tag mirroring.
 - A category manager for renaming categories or moving a repository between
-  them. V1 keeps categories implicit and one-per-repository.
+  them. Categories remain implicit and one-per-repository.
 - A "repair" action for diverged or force-pushed repositories, with an explicit
   confirmation and a backup of the old checkout.
 - Import existing clones by scanning a root.

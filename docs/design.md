@@ -241,7 +241,8 @@ instead of silently starting empty.
 - Removing a repository keeps its files by default. The confirmation page has
   an explicit checkbox to delete the local checkout as well.
 - Login, first-run setup and delete confirmation are separate pages.
-- Light and dark themes follow `prefers-color-scheme`.
+- The theme toggle stores light or dark in the browser; the system preference
+  is the default until a choice is made.
 
 ## Decisions
 
@@ -250,7 +251,8 @@ instead of silently starting empty.
 - **JSON state over SQLite**: the data is a short list; atomic JSON writes are
   enough and remove a database dependency.
 - **No JavaScript framework**: core actions are forms. One small local script
-  refreshes the repository list in place, and the page still works without it.
+  refreshes the dashboard in place. Theme and toasts are server-rendered, and
+  core actions still work without JavaScript.
 - **Default branch only**: a normal checkout with full history. Mirroring all
   branches and tags is a future feature.
 - **Host allowlist over forge-specific code**: one HTTPS URL parser handles

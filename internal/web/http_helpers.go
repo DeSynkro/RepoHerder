@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/base64"
 	"net/http"
 	"net/url"
 	"strings"
@@ -15,8 +16,12 @@ import (
 const (
 	sessionCookieName = "repoherder_session"
 	csrfCookieName    = "repoherder_csrf"
+	flashCookieName   = "repoherder_flash"
+	themeCookieName   = "repoherder_theme"
 	sessionTTL        = 12 * time.Hour
 	csrfTTL           = time.Hour
+	flashTTL          = 2 * time.Minute
+	themeTTL          = 365 * 24 * time.Hour
 	maxFormBytes      = 64 << 10
 )
 
@@ -43,6 +48,10 @@ type pageData struct {
 	RepoTotal         int
 	Stats             repoStats
 	RecentRepos       []store.Repo
+	Theme             string
+	Path              string
+	FlashKind         string
+	FlashText         string
 	Notice            string
 	Error             string
 	Version           string
@@ -132,6 +141,15 @@ func (s *Server) checkDoubleCSRF(r *http.Request) bool {
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(cookie), []byte(form)) == 1
+}
+
+func (s *Server) checkSessionCSRF(r *http.Request) bool {
+	found, ok := s.sessionFromRequest(r)
+	if !ok {
+		return false
+	}
+	form := r.FormValue("csrf")
+	return form != "" && subtle.ConstantTimeCompare([]byte(found.CSRF), []byte(form)) == 1
 }
 
 func (s *Server) checkAuthCSRF(w http.ResponseWriter, r *http.Request) (session, bool) {
@@ -230,27 +248,86 @@ func parseForm(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) baseData(r *http.Request, title string) pageData {
+	flashKind, flashText := readFlash(r)
+	theme := "system"
+	if cookie, err := r.Cookie(themeCookieName); err == nil {
+		if cookie.Value == "light" || cookie.Value == "dark" {
+			theme = cookie.Value
+		}
+	}
 	return pageData{
 		Title:         title,
 		Roots:         s.cfg.Roots,
 		DefaultRoot:   s.cfg.DefaultRoot().Path,
-		Notice:        queryMessage(r, "notice"),
-		Error:         queryMessage(r, "error"),
+		Theme:         theme,
+		Path:          r.URL.RequestURI(),
+		FlashKind:     flashKind,
+		FlashText:     flashText,
 		Version:       Version,
 		CheckInterval: intervalLabel(s.cfg.CheckInterval),
 		RepoTotal:     len(s.store.Repos()),
 	}
 }
 
-func queryMessage(r *http.Request, key string) string {
-	value := strings.TrimSpace(r.URL.Query().Get(key))
-	if len(value) > 300 {
-		value = value[:300] + "..."
+// setFlash stores a one-shot message for the next rendered page. The cookie is
+// small, HttpOnly and short-lived; no JavaScript is needed to display it.
+func setFlash(w http.ResponseWriter, kind, text string) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return
 	}
-	return value
+	if len(text) > 500 {
+		text = text[:500] + "..."
+	}
+	if kind != "error" {
+		kind = "ok"
+	}
+	value := base64.RawURLEncoding.EncodeToString([]byte(kind + "\x00" + text))
+	http.SetCookie(w, &http.Cookie{
+		Name:     flashCookieName,
+		Value:    value,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   int(flashTTL.Seconds()),
+	})
+}
+
+func readFlash(r *http.Request) (string, string) {
+	cookie, err := r.Cookie(flashCookieName)
+	if err != nil {
+		return "", ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(cookie.Value)
+	if err != nil {
+		return "", ""
+	}
+	parts := strings.SplitN(string(raw), "\x00", 2)
+	if len(parts) != 2 {
+		return "", ""
+	}
+	kind := parts[0]
+	if kind != "error" {
+		kind = "ok"
+	}
+	return kind, parts[1]
+}
+
+func clearFlash(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     flashCookieName,
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		MaxAge:   -1,
+	})
 }
 
 func (s *Server) render(w http.ResponseWriter, page string, status int, data pageData) {
+	if data.FlashText != "" {
+		clearFlash(w)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := s.pages[page].ExecuteTemplate(w, "layout", data); err != nil {
@@ -259,15 +336,10 @@ func (s *Server) render(w http.ResponseWriter, page string, status int, data pag
 }
 
 func redirectWith(w http.ResponseWriter, r *http.Request, path, notice, problem string) {
-	values := url.Values{}
-	if notice != "" {
-		values.Set("notice", notice)
-	}
 	if problem != "" {
-		values.Set("error", problem)
-	}
-	if len(values) > 0 {
-		path += "?" + values.Encode()
+		setFlash(w, "error", problem)
+	} else if notice != "" {
+		setFlash(w, "ok", notice)
 	}
 	http.Redirect(w, r, path, http.StatusSeeOther)
 }

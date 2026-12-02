@@ -32,13 +32,14 @@ docker compose up -d --build
 ```
 cmd/repoherder/        Process entry point, logging and shutdown
 internal/config/       Environment parsing
-internal/giturl/       Strict GitHub URL parsing
+internal/giturl/       Strict repository URL parsing and host checks
 internal/storage/      Clone-root containment and symlink checks
 internal/store/        JSON state, atomic writes and backups
 internal/gitops/       Git commands through os/exec
 internal/scheduler/    Polling, fast-forward rules and backoff
-internal/web/          HTTP routes, auth, templates and CSS
-docs/                  Design, security and notes
+internal/web/          HTTP routes, auth, templates, CSS and static assets
+logos/                 Brand source art, generated SVG/PNG assets and build script
+docs/                  Design, security, development and release notes
 data/                  Runtime state (gitignored)
 repos/                 Default repository checkouts (gitignored)
 ```
@@ -79,9 +80,11 @@ repository. The dashboard should move from `Queued` to `Up to date`.
 - Comments should explain why a rule exists, especially around paths,
   timeouts, locking and security.
 - Never pass user input to a shell. Use `exec.Command` with separate arguments.
-- Keep the UI server-rendered and framework-free. The only script is the small
-  status refresher in `internal/web/static/app.js`; core actions must work
-  without it.
+- Keep the UI server-rendered and framework-free. The only local script is
+  `app.js` for the live dashboard refresh. Theme and toasts are server-rendered;
+  core actions must work without JavaScript.
+- Rebuild brand assets with `python3 logos/build.py`, then copy them into the
+  embedded static directory with `./logos/sync.sh`.
 
 ## Commits
 

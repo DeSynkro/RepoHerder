@@ -9,7 +9,12 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPL v3"></a>
-  <a href="VERSION"><img src="https://img.shields.io/badge/version-0.1.0-orange.svg" alt="Version 0.1.0"></a>
+  <a href="VERSION"><img src="https://img.shields.io/badge/version-1.0.0-orange.svg" alt="Version 1.0.0"></a>
+  <a href="https://ko-fi.com/desynkro"><img src="https://img.shields.io/badge/Ko--fi-support%20me-ff5e5b?logo=kofi&amp;logoColor=white" alt="Support me on Ko-fi"></a>
+</p>
+
+<p align="center">
+  Built by <a href="https://desynkro.com">DeSynkro</a> with assistance from <a href="https://opencode.ai">OpenCode</a>.
 </p>
 
 RepoHerder is a small self-hosted web app for keeping local copies of GitHub,
@@ -17,26 +22,29 @@ GitLab and Codeberg repositories up to date. It clones each repository with its
 full history, checks for new commits on an interval, and fast-forwards the
 checkout when the remote moves. It never overwrites local changes.
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="RepoHerder dashboard showing tracked repositories, herd health and recently updated repositories" width="900">
+</p>
+
 ## Quick start
 
-No configuration is required for public repositories. From the project
-directory:
+You need Git and Docker with Compose.
 
 ```sh
+git clone https://github.com/DeSynkro/RepoHerder.git
+cd RepoHerder
 docker compose up --build
 ```
 
 Open <http://localhost:8080> and create the admin password on the first-run
-screen. That is the only required setup step. New checkouts land in `./repos`
-by default. The **How to use** link in the header has a short guide.
+screen. No configuration is required for public repositories.
 
-For a private repository token, a different port, or another clone directory,
-copy `.env.example` to `.env` and edit it first:
+Everything stays inside the project directory:
 
-```sh
-cp .env.example .env
-docker compose up --build
-```
+- `data/` — state, logs and temporary files
+- `repos/` — default checkout root
+
+RepoHerder does not write loose files outside those folders.
 
 To stop it:
 
@@ -44,7 +52,22 @@ To stop it:
 docker compose down
 ```
 
-Your state stays in `./data` and your checkouts stay in `./repos`.
+For a private repository token, a different port or a custom clone root, copy
+`.env.example` to `.env` and edit it first. See [Configuration](#configuration)
+and [Changing the port](#changing-the-port).
+
+## Changing the port
+
+The container always listens on `8080` internally; Compose maps that to the host
+port. To use a different host port:
+
+1. Copy `.env.example` to `.env` if you do not already have one.
+2. Set `REPOHERDER_PORT=9000` (or any free port).
+3. Run `docker compose up -d`.
+4. Open <http://localhost:9000>.
+
+No rebuild is needed for a port change. If you run the binary directly instead
+of Compose, set `REPOHERDER_ADDR=:9000`.
 
 ## Adding a repository
 
@@ -54,10 +77,11 @@ Your state stays in `./data` and your checkouts stay in `./repos`.
    `https://gitlab.com/group/subgroup/repo`.
 3. Optionally type a category, or pick one from the suggestions.
 4. Leave the branch empty to use the default branch, or type a branch name.
-5. Choose where the checkout should live. The default `/repos` maps to `./repos`.
+5. Leave the default storage location, or tick **Use a custom directory** to
+   choose a mounted folder and optional subfolder.
 6. Submit the form.
 
-If the link points at another host, open **Hosts** in the header and add it
+If the link points at another host, open **Hosts** in the sidebar and add it
 first. The dashboard error links back to that page.
 
 The clone starts in the background. The dashboard shows the last check, current
@@ -71,11 +95,11 @@ checkbox to delete the local checkout too.
 
 ### Supported hosts
 
-GitHub, GitLab and Codeberg are always allowed. GitLab nested groups become
+GitHub, GitLab and Codeberg are supported. GitLab nested groups become
 folders, so `https://gitlab.com/group/subgroup/repo` is cloned to
 `repos/group/subgroup/repo`.
 
-To use a self-hosted server, open **Hosts** in the header and add its hostname
+To use a self-hosted server, open **Hosts** in the sidebar and add its hostname
 there. You can also set `REPOHERDER_ALLOWED_HOSTS` in `.env`, including a port
 when the server is not on 443:
 
@@ -91,65 +115,9 @@ RepoHerder runs git against it and keeps its code. A host on your network can
 also be used to probe internal services, so do not add link shorteners, paste
 sites or anything you would not clone from directly.
 
-### Include host folder
-
-If the same owner and repository name exists on more than one host, tick
-**Include host folder**. The host becomes the first folder below the category:
-
-```text
-repos/github.com/owner/repo
-repos/Tools/gitlab.com/group/repo
-```
-
-With the flat layout it becomes `repos/gitlab.com/repo`. Existing repositories
-are not moved.
-
-### Categories
-
-Categories are optional and live directly above the owner folder:
-
-```text
-repos/
-  Tools/owner/repo
-  Media/owner/repo
-  owner/repo              ← no category
-```
-
-You can type a new category or choose an existing one from the input
-suggestions. Categories are created on first use and disappear from the
-suggestions when no repository uses them anymore. Matching is
-case-insensitive, so typing `tools` reuses an existing `Tools` category.
-
-### Flat layout
-
-Tick **Use repository name only** to omit the owner folder:
-
-```text
-repos/Tools/repo
-repos/repo
-```
-
-This is per repository. If two different owners both use a flat repository
-named `repo` in the same category/root, the second add is rejected rather than
-overwriting the first.
-
-### Sorting and compact view
-
-Use the search box to match a category, owner, repository name, path or status.
-Use **Sort** to order by category, owner, repository name, status, last check or
-last update. **Compact** tightens the rows and hides the path and commit. Sort
-and view choices are remembered in the browser.
-
-The **Change password** link in the header changes the admin password and
-signs out every other session.
-
-Private repositories use a token from `.env`. Use `REPOHERDER_GITHUB_TOKEN`,
-`REPOHERDER_GITLAB_TOKEN` or `REPOHERDER_CODEBERG_TOKEN` for the built-in hosts.
-For a self-hosted server, use `REPOHERDER_HOST_TOKENS`, for example
-`git.example.com=username:token`. Public repositories do not need a token.
-
-Tokens are only sent to the host they belong to and are never written to
-`data/state.json`.
+The add form and the **How to use** page cover categories, host folders, flat
+layout, search, sorting and compact view. Private repository tokens are listed
+in [Configuration](#configuration).
 
 ## Where files live
 
@@ -162,7 +130,8 @@ By default, state and checkouts are split into two project folders:
 | `data/logs/` | Application log |
 | `data/tmp/` | Temporary files used by git and the app |
 
-Back up both `data/` and `repos/`.
+Everything is kept inside the project directory. RepoHerder does not write
+loose files elsewhere. Back up both `data/` and `repos/`.
 
 ## Using a folder from your machine
 
@@ -179,7 +148,7 @@ Restart:
 docker compose up -d
 ```
 
-Those folders appear in the **Save to** picker as `/external/1` and
+Those folders appear in the **Mounted location** picker as `/external/1` and
 `/external/2`, labelled with the host path. Up to five can be configured.
 Leave the others blank.
 
@@ -200,26 +169,35 @@ never appear in the UI. Five is a convenience limit, not a RepoHerder limit.
 
 ### Adding a sixth folder
 
-Add one volume to `docker-compose.yml`:
+The five `REPOHERDER_HOST_PATH_1..5` slots are the only predeclared bind
+mounts. A sixth needs one manual volume. Add it under the `repoherder`
+service's `volumes:` list in `docker-compose.yml`:
 
 ```yaml
-- /srv/archive:/external/6
+services:
+  repoherder:
+    volumes:
+      - ./data:/data
+      - ./repos:/repos
+      - /srv/archive:/external/6
 ```
 
-Add the container path to `.env`:
+Then append the container path to `REPOHERDER_ROOTS` in `.env`:
 
 ```dotenv
 REPOHERDER_ROOTS=/repos,/external/6
 ```
 
-Restart:
+If you already have custom roots there, append `/external/6` to the existing
+comma-separated list. Restart:
 
 ```sh
 docker compose up -d
 ```
 
-`/external/6` then appears in the **Save to** dropdown. The host folder must
-exist and be writable by `PUID`/`PGID`.
+`/external/6` then appears in the **Mounted location** picker. There is no
+`REPOHERDER_HOST_PATH_6`; this manual volume is the sixth slot. The host folder
+must exist and be writable by `PUID`/`PGID`.
 
 For many folders, mount one common parent once and use subfolders under it, or
 generate a Compose override file from a list.
@@ -294,26 +272,12 @@ serve it over HTTPS through a reverse proxy, set
 `REPOHERDER_SECURE_COOKIES=true`, use a long unique password, and restrict it to
 trusted addresses with a firewall.
 
-## Planned work
-
-These are known gaps rather than promises. The full list lives in
-[docs/TODO.md](docs/TODO.md).
-
-- **Repository management** — rename or move categories, change the flat layout
-  or subfolder of an existing checkout, repair diverged repositories, and import
-  an existing local clone.
-- **Scheduler polish** — backoff that respects intervals over one hour, cleanup
-  of orphaned `*.partial-*` directories after a crash, log rotation while
-  running, and periodic cleanup of expired sessions.
-- **Documentation** — a dashboard screenshot and a short demo clip for this
-  README.
-
 ## Tech stack
 
 | Part | Technology |
 | --- | --- |
 | Language | Go |
-| Web UI | `net/http` and `html/template`, CSS, one small refresh script |
+| Web UI | `net/http` and `html/template`, CSS, one small local refresh script |
 | State | One JSON file with atomic writes |
 | Git | System `git` through `os/exec` |
 | Packaging | Docker Compose |
@@ -326,6 +290,13 @@ These are known gaps rather than promises. The full list lives in
 - [Development](docs/development.md)
 - [Notes and future ideas](docs/notes.md)
 - [TODO](docs/TODO.md)
+- [Changelog](CHANGELOG.md)
+
+## Support
+
+If RepoHerder is useful to you, you can support me on
+[Ko-fi](https://ko-fi.com/desynkro). More of my work is at
+[desynkro.com](https://desynkro.com).
 
 ## License
 
@@ -336,6 +307,16 @@ are included at
 [Manrope-OFL.txt](internal/web/static/fonts/Manrope-OFL.txt) and
 [OpenMono-OFL.txt](internal/web/static/fonts/OpenMono-OFL.txt).
 
----
+## Credits
 
-Built with ♥ by [DeSynkro](https://desynkro.com).
+- Built with ♥ by [DeSynkro](https://desynkro.com)
+- Assisted by [OpenCode](https://opencode.ai)
+- Dog artwork and brand assets by DeSynkro
+- Fonts: [Manrope](https://fonts.google.com/specimen/Manrope) and OpenMono,
+  both under the SIL Open Font License
+
+<p align="center">
+  <a href="https://desynkro.com" target="_blank">
+    <img src="logos/desynkro.png" width="240" alt="DeSynkro">
+  </a>
+</p>

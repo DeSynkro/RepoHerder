@@ -83,7 +83,7 @@
   <div class="panel-head">
     <div>
       <h2>Add a repository</h2>
-      <p>Paste an HTTPS link from GitHub, GitLab or Codeberg. <a href="/hosts">Manage hosts</a></p>
+      <p>Paste an HTTPS link from GitHub, GitLab or Codeberg. <a href="/hosts" title="Add or remove a self-hosted Git host.">Manage hosts</a></p>
     </div>
   </div>
 
@@ -112,15 +112,15 @@
     <details class="add-advanced">
       <summary>More options</summary>
       <div class="advanced-options">
-        <label class="checkbox-row add-host">
+        <label class="checkbox-row add-host" title="Adds the host below the category. Use it when the same owner/repository exists on more than one host.">
           <input type="checkbox" name="include_host" value="yes">
           <span>Include host folder <span class="muted">(e.g. <code>repos/gitlab.com/owner/repo</code>)</span></span>
         </label>
-        <label class="checkbox-row add-flat">
+        <label class="checkbox-row add-flat" title="Skips the owner folder. Two different owners cannot use the same flat name in one category.">
           <input type="checkbox" name="flat" value="yes">
           <span>Use repository name only <span class="muted">(skip the owner folder)</span></span>
         </label>
-        <label class="checkbox-row add-custom">
+        <label class="checkbox-row add-custom" title="Store the checkout under a mounted folder or subfolder instead of the default clone root.">
           <input type="checkbox" id="custom-dir" name="custom_dir" value="yes">
           <span>Use a custom directory</span>
         </label>
@@ -152,7 +152,7 @@
 </section>
 
 <div class="dashboard-grid">
-  <section class="panel repos-panel">
+  <section class="panel repos-panel" id="repositories">
     <div class="panel-head repo-panel-head">
       <div>
         <h2>Repositories</h2>

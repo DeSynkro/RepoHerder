@@ -1,8 +1,24 @@
 {{define "themeToggle"}}
-<button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="Switch theme" title="Switch theme">
-  <span class="theme-icon theme-icon-moon">{{template "icon-moon"}}</span>
-  <span class="theme-icon theme-icon-sun">{{template "icon-sun"}}</span>
-</button>
+<div class="theme-switch" role="group" aria-label="Theme">
+  <form method="post" action="/theme">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="return_to" value="{{.Path}}">
+    <input type="hidden" name="theme" value="system">
+    <button class="icon-button theme-button {{if eq .Theme "system"}}active{{end}}" type="submit" title="System theme" aria-label="System theme">{{template "icon-auto"}}</button>
+  </form>
+  <form method="post" action="/theme">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="return_to" value="{{.Path}}">
+    <input type="hidden" name="theme" value="light">
+    <button class="icon-button theme-button {{if eq .Theme "light"}}active{{end}}" type="submit" title="Light theme" aria-label="Light theme">{{template "icon-sun"}}</button>
+  </form>
+  <form method="post" action="/theme">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="return_to" value="{{.Path}}">
+    <input type="hidden" name="theme" value="dark">
+    <button class="icon-button theme-button {{if eq .Theme "dark"}}active{{end}}" type="submit" title="Dark theme" aria-label="Dark theme">{{template "icon-moon"}}</button>
+  </form>
+</div>
 {{end}}
 
 {{define "appFooter"}}
@@ -20,17 +36,15 @@
 
 {{define "layout"}}
 <!doctype html>
-<html lang="en">
+<html lang="en"{{if ne .Theme "system"}} data-theme="{{.Theme}}"{{end}}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Title}} · RepoHerder</title>
   <meta name="description" content="Keep local copies of your favorite repositories up to date.">
-  <script src="/static/theme.js"></script>
   <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
-  <script src="/static/ui.js" defer></script>
 </head>
 <body{{if .LoggedIn}} class="is-app"{{else}} class="is-auth"{{end}}>
 {{if .LoggedIn}}
@@ -118,10 +132,17 @@
   {{template "authFooter" .}}
 </main>
 {{end}}
-{{if or .Error .Notice}}
+{{if .Error}}
 <div class="toast-stack" aria-live="polite">
-  {{if .Error}}<div class="toast toast-error" role="alert">{{.Error}}</div>{{end}}
-  {{if .Notice}}<div class="toast toast-ok" role="status">{{.Notice}}</div>{{end}}
+  <div class="toast toast-error" role="alert">{{.Error}}</div>
+</div>
+{{else if .Notice}}
+<div class="toast-stack" aria-live="polite">
+  <div class="toast toast-ok" role="status">{{.Notice}}</div>
+</div>
+{{else if .FlashText}}
+<div class="toast-stack" aria-live="polite">
+  <div class="toast {{if eq .FlashKind "error"}}toast-error{{else}}toast-ok{{end}}" role="{{if eq .FlashKind "error"}}alert{{else}}status{{end}}">{{.FlashText}}</div>
 </div>
 {{end}}
 </body>

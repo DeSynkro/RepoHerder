@@ -13,6 +13,7 @@ The generated brand assets are:
 - `lockup.svg`, `lockup-dark.svg` — horizontal lockups
 - `lockup-auth.svg`, `lockup-auth-dark.svg` — centred vertical lockups for the
   login page
+- `desynkro.png` — the DeSynkro author mark used at the bottom of the README
 
 Rebuild everything after editing the source art:
 

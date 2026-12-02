@@ -143,6 +143,56 @@ func (s *Server) renderLoginError(w http.ResponseWriter, r *http.Request, messag
 	s.render(w, "login.html", status, data)
 }
 
+func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	theme := r.FormValue("theme")
+	if theme != "system" && theme != "light" && theme != "dark" {
+		http.Error(w, "invalid theme", http.StatusBadRequest)
+		return
+	}
+	if !s.themeCSRF(w, r) {
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     themeCookieName,
+		Value:    theme,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   s.cfg.SecureCookies,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   int(themeTTL.Seconds()),
+		Expires:  s.now().Add(themeTTL),
+	})
+
+	target := r.FormValue("return_to")
+	if target == "" || !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") || strings.ContainsAny(target, "\r\n") {
+		target = "/"
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
+}
+
+func (s *Server) themeCSRF(w http.ResponseWriter, r *http.Request) bool {
+	if _, ok := s.sessionFromRequest(r); ok {
+		if !s.checkSessionCSRF(r) {
+			http.Error(w, "invalid CSRF token", http.StatusForbidden)
+			return false
+		}
+		return true
+	}
+	if !s.checkDoubleCSRF(r) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if !parseForm(w, r) {
 		return
@@ -622,7 +672,7 @@ func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
 	if paused {
 		message = "Repository paused."
 	}
-	redirectWith(w, r, "/", message, "")
+	redirectWith(w, r, "/#repo-"+id, message, "")
 }
 
 func (s *Server) handleSyncAll(w http.ResponseWriter, r *http.Request) {
@@ -647,10 +697,10 @@ func (s *Server) handleSyncAll(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if count == 0 {
-		redirectWith(w, r, "/", "No active repositories to sync.", "")
+		redirectWith(w, r, "/#repositories", "No active repositories to sync.", "")
 		return
 	}
-	redirectWith(w, r, "/", fmt.Sprintf("Sync started for %d repositories.", count), "")
+	redirectWith(w, r, "/#repositories", fmt.Sprintf("Sync started for %d repositories.", count), "")
 }
 
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
@@ -672,7 +722,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	}
 
 	go s.syncOne(id)
-	redirectWith(w, r, "/", "Sync started.", "")
+	redirectWith(w, r, "/#repo-"+id, "Sync started.", "")
 }
 
 func (s *Server) handleDeleteGet(w http.ResponseWriter, r *http.Request) {
@@ -731,7 +781,7 @@ func (s *Server) handleDeletePost(w http.ResponseWriter, r *http.Request) {
 	if deleteFiles {
 		message = fmt.Sprintf("Removed %s/%s and deleted the local checkout.", repo.Owner, repo.Name)
 	}
-	redirectWith(w, r, "/", message, "")
+	redirectWith(w, r, "/#repositories", message, "")
 }
 
 func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {

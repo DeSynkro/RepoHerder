@@ -33,7 +33,6 @@
 
 ## UI and screenshots
 
-- Add a dashboard screenshot to the README.
 - Add a compact-view screenshot or a short demo clip.
 
 ## Exposure

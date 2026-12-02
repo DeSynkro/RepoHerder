@@ -24,7 +24,7 @@ func TestStaticCSSIsServed(t *testing.T) {
 
 func TestAppJSIsServed(t *testing.T) {
 	env := newTestEnv(t)
-	for _, path := range []string{"/static/app.js", "/static/ui.js", "/static/theme.js"} {
+	for _, path := range []string{"/static/app.js"} {
 		response, err := env.client.Get(env.server.URL + path)
 		if err != nil {
 			t.Fatal(err)
