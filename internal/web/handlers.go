@@ -293,6 +293,120 @@ func (s *Server) handleHelp(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "help.html", http.StatusOK, data)
 }
 
+func (s *Server) allowedHosts() []string {
+	return giturl.UniqueHosts(s.cfg.AllowedHosts, s.store.CustomHosts())
+}
+
+func (s *Server) handleHostsGet(w http.ResponseWriter, r *http.Request) {
+	found, ok := sessionFromContext(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+
+	data := s.baseData(r, "Repository hosts")
+	data.LoggedIn = true
+	data.CSRF = found.CSRF
+	data.BuiltInHosts = append([]string(nil), giturl.BuiltInHosts...)
+	data.EnvHosts = append([]string(nil), s.cfg.EnvHosts...)
+	data.CustomHosts = s.visibleCustomHosts()
+	data.AllowPrivateHosts = s.cfg.AllowPrivateHosts
+	s.render(w, "hosts.html", http.StatusOK, data)
+}
+
+func (s *Server) handleHostsAdd(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+	if r.FormValue("trust") != "yes" {
+		redirectWith(w, r, "/hosts", "", "Tick the trust box before adding a host.")
+		return
+	}
+
+	host, err := giturl.ValidateHostEntry(r.FormValue("host"), s.cfg.AllowPrivateHosts)
+	if err != nil {
+		redirectWith(w, r, "/hosts", "", err.Error())
+		return
+	}
+	if err := giturl.ResolveHost(host, s.cfg.AllowPrivateHosts); err != nil {
+		redirectWith(w, r, "/hosts", "", err.Error())
+		return
+	}
+	// Adding www.example.com when example.com is already allowed would create
+	// two entries for the same place.
+	if strings.HasPrefix(host, "www.") {
+		short := strings.TrimPrefix(host, "www.")
+		if giturl.ContainsHost(short, s.allowedHosts()) {
+			host = short
+		}
+	}
+	if giturl.ContainsHost(host, s.allowedHosts()) {
+		redirectWith(w, r, "/hosts", "", fmt.Sprintf("%s is already allowed.", host))
+		return
+	}
+
+	if err := s.store.AddCustomHost(host); err != nil {
+		s.logger.Error("add custom host", "host", host, "error", err)
+		redirectWith(w, r, "/hosts", "", "Could not save the host. Check the server log.")
+		return
+	}
+	s.logger.Info("custom host added", "host", host, "remote", clientIP(r))
+	redirectWith(w, r, "/hosts", fmt.Sprintf("Added %s.", host), "")
+}
+
+func (s *Server) handleHostRemove(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	host := strings.ToLower(strings.TrimSpace(r.FormValue("host")))
+	if host == "" {
+		redirectWith(w, r, "/hosts", "", "Choose a host to remove.")
+		return
+	}
+	if giturl.ContainsHost(host, s.cfg.AllowedHosts) {
+		redirectWith(w, r, "/hosts", "", "That host is built in or comes from the environment.")
+		return
+	}
+	removed, err := s.store.RemoveCustomHost(host)
+	if err != nil {
+		s.logger.Error("remove custom host", "host", host, "error", err)
+		redirectWith(w, r, "/hosts", "", "Could not remove the host. Check the server log.")
+		return
+	}
+	if !removed {
+		redirectWith(w, r, "/hosts", "", fmt.Sprintf("%s was not found.", host))
+		return
+	}
+	s.logger.Info("custom host removed", "host", host, "remote", clientIP(r))
+	redirectWith(w, r, "/hosts", fmt.Sprintf("Removed %s. Existing repositories on it keep syncing.", host), "")
+}
+
+func (s *Server) visibleCustomHosts() []string {
+	var hosts []string
+	for _, host := range s.store.CustomHosts() {
+		if giturl.ContainsHost(host, s.cfg.AllowedHosts) {
+			continue
+		}
+		hosts = append(hosts, host)
+	}
+	return hosts
+}
+
 func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
 	found, ok := s.sessionFromRequest(r)
 	if !ok {
@@ -373,11 +487,15 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ref, err := giturl.ParseWithOptions(rawURL, giturl.Options{
-		AllowedHosts: s.cfg.AllowedHosts,
+		AllowedHosts: s.allowedHosts(),
 		AllowPrivate: s.cfg.AllowPrivateHosts,
 	})
 	if err != nil {
-		redirectWith(w, r, "/", "", err.Error())
+		message := err.Error()
+		if strings.Contains(message, "is not supported") {
+			message += " Add it under Repository hosts first."
+		}
+		redirectWith(w, r, "/", "", message)
 		return
 	}
 	if err := giturl.ResolveHost(ref.Host, s.cfg.AllowPrivateHosts); err != nil {

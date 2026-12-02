@@ -1,0 +1,61 @@
+{{define "content"}}
+<section class="hero help-hero">
+  <p class="eyebrow">Settings</p>
+  <h1>Repository hosts.</h1>
+  <p class="lede">GitHub, GitLab and Codeberg are built in. Add a self-hosted server if you trust it.</p>
+</section>
+
+<div class="help-grid">
+  <section class="card help-section">
+    <h2>Add a host</h2>
+    <form method="post" action="/hosts" class="host-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="field">
+        <label for="host-name">Hostname</label>
+        <input id="host-name" name="host" type="text" placeholder="git.example.com" autocomplete="off" required>
+        <span class="field-note">A port is optional: <code>git.example.com:8443</code>. Do not include <code>https://</code>.</span>
+      </div>
+      <label class="checkbox-row host-trust">
+        <input type="checkbox" name="trust" value="yes" required>
+        <span>I trust this host and understand RepoHerder will clone code from it.</span>
+      </label>
+      <p class="host-warning">Only add a server you control or trust. A host on your network can also be used to probe internal services. Do not add link shorteners, paste sites or anything you would not clone from directly.</p>
+      <button class="button button-primary" type="submit">Add host</button>
+    </form>
+    <p class="muted">Private repositories on a custom host need <code>REPOHERDER_HOST_TOKENS</code> in <code>.env</code>. LAN and loopback hosts also need <code>REPOHERDER_ALLOW_PRIVATE_HOSTS=true</code>.</p>
+  </section>
+
+  <section class="card help-section">
+    <h2>Built in</h2>
+    <ul class="host-list">
+      {{range .BuiltInHosts}}<li><code>{{.}}</code><span class="host-source">always allowed</span></li>{{end}}
+    </ul>
+
+    {{if .EnvHosts}}
+    <h2>From the environment</h2>
+    <ul class="host-list">
+      {{range .EnvHosts}}<li><code>{{.}}</code><span class="host-source">REPOHERDER_ALLOWED_HOSTS</span></li>{{end}}
+    </ul>
+    {{end}}
+
+    <h2>Added here</h2>
+    {{if .CustomHosts}}
+    <ul class="host-list">
+      {{range .CustomHosts}}
+      <li>
+        <code>{{.}}</code>
+        <form method="post" action="/hosts/remove">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}">
+          <input type="hidden" name="host" value="{{.}}">
+          <button class="button button-small button-danger-quiet" type="submit">Remove</button>
+        </form>
+      </li>
+      {{end}}
+    </ul>
+    <p class="muted">Removing a host only stops new repositories from being added. Existing repositories on it keep syncing.</p>
+    {{else}}
+    <p class="muted">No custom hosts yet.</p>
+    {{end}}
+  </section>
+</div>
+{{end}}

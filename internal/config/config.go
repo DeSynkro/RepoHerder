@@ -37,6 +37,7 @@ type Config struct {
 	MaxConcurrent     int
 	HostCredentials   map[string]HostCredential
 	AllowedHosts      []string
+	EnvHosts          []string
 	AllowPrivateHosts bool
 	SecureCookies     bool
 	PublicURL         string
@@ -75,13 +76,14 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	rawHosts := getenv("REPOHERDER_ALLOWED_HOSTS")
-	allowedHosts := splitList(rawHosts)
-	if len(allowedHosts) == 0 {
-		if strings.TrimSpace(rawHosts) != "" {
-			return Config{}, fmt.Errorf("REPOHERDER_ALLOWED_HOSTS does not contain a host")
-		}
-		allowedHosts = append([]string(nil), giturl.DefaultHosts...)
+	envHosts := splitList(rawHosts)
+	if len(envHosts) == 0 && strings.TrimSpace(rawHosts) != "" {
+		return Config{}, fmt.Errorf("REPOHERDER_ALLOWED_HOSTS does not contain a host")
 	}
+	// The built-in public hosts are always allowed. The environment variable
+	// and the web UI only add hosts; they never take the public ones away.
+	envHosts = withoutBuiltIns(envHosts)
+	allowedHosts := giturl.UniqueHosts(giturl.DefaultHosts, envHosts)
 
 	hostCredentials, err := loadHostCredentials(getenv)
 	if err != nil {
@@ -123,6 +125,7 @@ func Load(getenv func(string) string) (Config, error) {
 		MaxConcurrent:     maxConcurrent,
 		HostCredentials:   hostCredentials,
 		AllowedHosts:      allowedHosts,
+		EnvHosts:          envHosts,
 		AllowPrivateHosts: allowPrivateHosts,
 		SecureCookies:     secureCookies,
 		PublicURL:         publicURL,
@@ -284,6 +287,19 @@ func intValue(getenv func(string) string, key string, fallback int) (int, error)
 		return 0, fmt.Errorf("%s must be a whole number", key)
 	}
 	return value, nil
+}
+
+// withoutBuiltIns removes hosts that are already granted by the built-in
+// list, including the www forms.
+func withoutBuiltIns(hosts []string) []string {
+	extras := make([]string, 0, len(hosts))
+	for _, host := range hosts {
+		if giturl.ContainsHost(host, giturl.DefaultHosts) {
+			continue
+		}
+		extras = append(extras, host)
+	}
+	return extras
 }
 
 func splitList(raw string) []string {

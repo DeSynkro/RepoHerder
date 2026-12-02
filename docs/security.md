@@ -18,9 +18,9 @@ Treat the web UI as an administrative interface.
 ## Repository links
 
 Only `https` URLs are accepted. `http`, `file`, `ssh`, `git` and `ext` URLs are
-rejected. The host must be listed in `REPOHERDER_ALLOWED_HOSTS`; the default is
-`github.com`, `gitlab.com` and `codeberg.org`, with their `www.` forms. A port
-must be part of the allowlist entry, such as `git.example.com:8443`. User
+rejected. GitHub, GitLab and Codeberg (with their `www.` forms) are always
+allowed. `REPOHERDER_ALLOWED_HOSTS` and the **Hosts** page add more hosts; a
+port must be part of the entry, such as `git.example.com:8443`. User
 information, query strings and fragments are rejected.
 
 Owner, group and repository names are restricted to
@@ -38,6 +38,22 @@ a hostname not listed there is never contacted.
 A DNS lookup is done once when the repository is added; a hostname that later
 changes to a private address is not re-checked. For a hostile network, use a
 fixed IP or a local DNS record.
+
+## Custom hosts
+
+The **Hosts** page lets the admin add a hostname without editing `.env`. Adding
+one requires a trust confirmation, is written to `data/state.json`, and is
+logged with the client address. The built-in public hosts cannot be removed.
+
+This page does not bypass the other controls: the hostname must pass the same
+syntax checks, private and loopback addresses are still rejected unless
+`REPOHERDER_ALLOW_PRIVATE_HOSTS=true`, and tokens still come only from the
+environment. Removing a host stops new repositories on it; existing
+repositories keep their stored URL and continue to sync.
+
+Only add a server you control or trust. RepoHerder runs git against it and keeps
+the code it serves. A host on your network can also be used to probe internal
+services.
 
 ## Filesystem
 

@@ -57,6 +57,9 @@ Your state stays in `./data` and your checkouts stay in `./repos`.
 5. Choose where the checkout should live. The default `/repos` maps to `./repos`.
 6. Submit the form.
 
+If the link points at another host, open **Hosts** in the header and add it
+first. The dashboard error links back to that page.
+
 The clone starts in the background. The dashboard shows the last check, current
 commit, commit timestamp, last synced time, category, local path and status.
 Timestamps are displayed in your browser's local timezone. **Sync now** checks
@@ -68,14 +71,25 @@ checkbox to delete the local checkout too.
 
 ### Supported hosts
 
-GitHub, GitLab and Codeberg work out of the box. GitLab nested groups become
+GitHub, GitLab and Codeberg are always allowed. GitLab nested groups become
 folders, so `https://gitlab.com/group/subgroup/repo` is cloned to
 `repos/group/subgroup/repo`.
 
-To use a self-hosted server, add its hostname to `REPOHERDER_ALLOWED_HOSTS` in
-`.env`. Include the port when the server is not on 443:
-`REPOHERDER_ALLOWED_HOSTS=git.example.com:8443`. Setting this variable replaces
-the default list, so add the public hosts back if you still use them.
+To use a self-hosted server, open **Hosts** in the header and add its hostname
+there. You can also set `REPOHERDER_ALLOWED_HOSTS` in `.env`, including a port
+when the server is not on 443:
+
+```dotenv
+REPOHERDER_ALLOWED_HOSTS=git.example.com:8443
+```
+
+Both the **Hosts** page and the environment variable only add hosts; they never
+remove the built-in three.
+
+Custom hosts are a security decision. Only add a server you control or trust:
+RepoHerder runs git against it and keeps its code. A host on your network can
+also be used to probe internal services, so do not add link shorteners, paste
+sites or anything you would not clone from directly.
 
 ### Include host folder
 
@@ -144,7 +158,7 @@ By default, state and checkouts are split into two project folders:
 | Path | Contents |
 | --- | --- |
 | `repos/` | Default clone root, grouped as `category/owner/repo`, `host/owner/repo`, nested GitLab groups, or flat layouts |
-| `data/state.json` | Repository list, status and admin password hash |
+| `data/state.json` | Repository list, custom hosts, status and admin password hash |
 | `data/logs/` | Application log |
 | `data/tmp/` | Temporary files used by git and the app |
 
@@ -223,7 +237,7 @@ generate a Compose override file from a list.
 | `REPOHERDER_CHECK_INTERVAL` | `15m` | How often repositories are checked |
 | `REPOHERDER_ROOTS` | `/repos` | Comma-separated clone roots |
 | `REPOHERDER_HOST_PATH_1..5` | empty | Optional host folders shown as `/external/1..5` |
-| `REPOHERDER_ALLOWED_HOSTS` | `github.com,gitlab.com,codeberg.org` (and `www.`) | Accepted repository hosts; replaces the default list |
+| `REPOHERDER_ALLOWED_HOSTS` | empty | Extra repository hosts beyond the built-in GitHub, GitLab and Codeberg |
 | `REPOHERDER_ALLOW_PRIVATE_HOSTS` | `false` | Allow self-hosted hosts on private or loopback addresses |
 | `REPOHERDER_PUBLIC_URL` | empty | Browser-facing URL when a proxy or tunnel changes `Host` |
 | `REPOHERDER_SECURE_COOKIES` | `false` | Set `true` when serving over HTTPS |

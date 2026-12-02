@@ -19,6 +19,7 @@
     {{if .LoggedIn}}
     <nav class="topbar-actions">
       <a class="button button-quiet" href="/help">How to use</a>
+      <a class="button button-quiet" href="/hosts">Hosts</a>
       <a class="button button-quiet" href="/password">Change password</a>
       <form method="post" action="/logout" class="logout-form">
         <input type="hidden" name="csrf" value="{{.CSRF}}">

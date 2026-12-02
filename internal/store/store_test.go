@@ -77,6 +77,43 @@ func TestAddPersistsAcrossOpen(t *testing.T) {
 	}
 }
 
+func TestCustomHostsPersist(t *testing.T) {
+	dir := t.TempDir()
+	s, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddCustomHost("Git.Example.com"); err != nil {
+		t.Fatalf("AddCustomHost returned error: %v", err)
+	}
+	if err := s.AddCustomHost("git.example.com"); err != nil {
+		t.Fatalf("AddCustomHost duplicate returned error: %v", err)
+	}
+	if hosts := s.CustomHosts(); len(hosts) != 1 || hosts[0] != "git.example.com" {
+		t.Fatalf("CustomHosts = %v", hosts)
+	}
+
+	s2, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hosts := s2.CustomHosts(); len(hosts) != 1 || hosts[0] != "git.example.com" {
+		t.Fatalf("persisted CustomHosts = %v", hosts)
+	}
+
+	removed, err := s2.RemoveCustomHost("git.example.com")
+	if err != nil || !removed {
+		t.Fatalf("RemoveCustomHost = %v, %v", removed, err)
+	}
+	s3, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hosts := s3.CustomHosts(); len(hosts) != 0 {
+		t.Fatalf("CustomHosts after removal = %v", hosts)
+	}
+}
+
 func TestAddRejectsDuplicates(t *testing.T) {
 	dir := t.TempDir()
 	s, err := store.Open(dir)

@@ -24,9 +24,10 @@ const (
 
 // State is the complete persisted application state.
 type State struct {
-	Version           int    `json:"version"`
-	AdminPasswordHash string `json:"admin_password_hash,omitempty"`
-	Repos             []Repo `json:"repos"`
+	Version           int      `json:"version"`
+	AdminPasswordHash string   `json:"admin_password_hash,omitempty"`
+	CustomHosts       []string `json:"custom_hosts,omitempty"`
+	Repos             []Repo   `json:"repos"`
 }
 
 // Repo is one tracked repository.
@@ -162,6 +163,65 @@ func (s *Store) Repos() []Repo {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return cloneRepos(s.state.Repos)
+}
+
+// CustomHosts returns the hosts added through the web UI.
+func (s *Store) CustomHosts() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return append([]string(nil), s.state.CustomHosts...)
+}
+
+// AddCustomHost adds one host. Adding the same host twice is a no-op.
+func (s *Store) AddCustomHost(host string) error {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" {
+		return fmt.Errorf("host is empty")
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	next := cloneState(s.state)
+	for _, existing := range next.CustomHosts {
+		if strings.EqualFold(existing, host) {
+			return nil
+		}
+	}
+	next.CustomHosts = append(next.CustomHosts, host)
+	if err := s.saveLocked(next); err != nil {
+		return err
+	}
+	s.state = next
+	return nil
+}
+
+// RemoveCustomHost removes one host. It reports whether the host was present.
+func (s *Store) RemoveCustomHost(host string) (bool, error) {
+	host = strings.ToLower(strings.TrimSpace(host))
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	next := cloneState(s.state)
+	found := false
+	filtered := next.CustomHosts[:0]
+	for _, existing := range next.CustomHosts {
+		if strings.EqualFold(existing, host) {
+			found = true
+			continue
+		}
+		filtered = append(filtered, existing)
+	}
+	if !found {
+		return false, nil
+	}
+	next.CustomHosts = filtered
+	if err := s.saveLocked(next); err != nil {
+		return false, err
+	}
+	s.state = next
+	return true, nil
 }
 
 // Repo returns one repository by ID.
@@ -325,6 +385,7 @@ func writeFileSynced(path string, data []byte) error {
 
 func cloneState(state State) State {
 	state.Repos = cloneRepos(state.Repos)
+	state.CustomHosts = append([]string(nil), state.CustomHosts...)
 	return state
 }
 

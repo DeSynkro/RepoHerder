@@ -47,6 +47,9 @@ func TestLoadDefaults(t *testing.T) {
 			t.Fatalf("AllowedHosts = %v, missing %s", cfg.AllowedHosts, host)
 		}
 	}
+	if len(cfg.EnvHosts) != 0 {
+		t.Fatalf("EnvHosts = %v, want none by default", cfg.EnvHosts)
+	}
 	if cfg.AllowPrivateHosts {
 		t.Fatal("AllowPrivateHosts should default to false")
 	}
@@ -58,6 +61,27 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.PublicURL != "" {
 		t.Fatalf("PublicURL = %q, want empty", cfg.PublicURL)
+	}
+}
+
+func TestLoadExtraHostsAreAdditive(t *testing.T) {
+	cfg, err := config.Load(env(map[string]string{
+		"REPOHERDER_ALLOWED_HOSTS": "git.example.com,gitlab.com,git.lan:8443",
+	}))
+	if err != nil {
+		t.Fatalf("Load returned error: %v", err)
+	}
+
+	for _, host := range []string{"github.com", "gitlab.com", "codeberg.org", "git.example.com", "git.lan:8443"} {
+		if !contains(cfg.AllowedHosts, host) {
+			t.Fatalf("AllowedHosts = %v, missing %s", cfg.AllowedHosts, host)
+		}
+	}
+	if !contains(cfg.EnvHosts, "git.example.com") || !contains(cfg.EnvHosts, "git.lan:8443") {
+		t.Fatalf("EnvHosts = %v, want the two extra hosts", cfg.EnvHosts)
+	}
+	if contains(cfg.EnvHosts, "gitlab.com") {
+		t.Fatalf("EnvHosts = %v, should not repeat a built-in host", cfg.EnvHosts)
 	}
 }
 

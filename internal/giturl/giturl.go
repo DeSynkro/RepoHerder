@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -36,7 +37,10 @@ var (
 	portPattern = regexp.MustCompile(`^[0-9]{1,5}$`)
 )
 
-// DefaultHosts are the public hosts RepoHerder understands out of the box.
+// BuiltInHosts are the public hosts RepoHerder always allows.
+var BuiltInHosts = []string{"github.com", "gitlab.com", "codeberg.org"}
+
+// DefaultHosts are the built-in hosts plus their www forms.
 var DefaultHosts = []string{
 	"github.com",
 	"www.github.com",
@@ -119,11 +123,8 @@ func ParseWithOptions(raw string, opts Options) (RepoRef, error) {
 	}
 
 	port := parsed.Port()
-	if port != "" {
-		value := 0
-		if _, err := fmt.Sscanf(port, "%d", &value); err != nil || !portPattern.MatchString(port) || value < 1 || value > 65535 {
-			return RepoRef{}, fmt.Errorf("repository URL has an invalid port")
-		}
+	if port != "" && !validPort(port) {
+		return RepoRef{}, fmt.Errorf("repository URL has an invalid port")
 	}
 
 	hostKey := host
@@ -191,12 +192,85 @@ func validComponent(value string) bool {
 }
 
 func hostAllowed(host string, allowedHosts []string) bool {
-	for _, allowed := range allowedHosts {
-		if strings.EqualFold(strings.TrimSpace(allowed), host) {
+	return ContainsHost(host, allowedHosts)
+}
+
+// ContainsHost reports whether host is in the list, case-insensitively.
+func ContainsHost(host string, hosts []string) bool {
+	for _, allowed := range hosts {
+		if strings.EqualFold(strings.TrimSpace(allowed), strings.TrimSpace(host)) {
 			return true
 		}
 	}
 	return false
+}
+
+// UniqueHosts merges lists, trims entries and drops case-insensitive
+// duplicates while preserving order.
+func UniqueHosts(lists ...[]string) []string {
+	seen := make(map[string]bool)
+	var hosts []string
+	for _, list := range lists {
+		for _, host := range list {
+			host = strings.ToLower(strings.TrimSpace(host))
+			if host == "" || seen[host] {
+				continue
+			}
+			seen[host] = true
+			hosts = append(hosts, host)
+		}
+	}
+	return hosts
+}
+
+// ValidateHostEntry checks a hostname typed into the web UI. It accepts a
+// hostname with an optional port and nothing else: no scheme, path, query or
+// user information.
+func ValidateHostEntry(raw string, allowPrivate bool) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", fmt.Errorf("hostname is empty")
+	}
+	if strings.ContainsAny(raw, " \t\r\n") {
+		return "", fmt.Errorf("hostname must not contain spaces")
+	}
+	if strings.Contains(raw, "://") || strings.ContainsAny(raw, "/?#@") {
+		return "", fmt.Errorf("enter only a hostname, such as git.example.com")
+	}
+	if strings.Count(raw, ":") > 1 {
+		return "", fmt.Errorf("enter a hostname or hostname:port")
+	}
+
+	host := raw
+	port := ""
+	if before, after, found := strings.Cut(raw, ":"); found {
+		host, port = before, after
+	}
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" {
+		return "", fmt.Errorf("hostname is empty")
+	}
+	if strings.HasSuffix(host, ".") || !hostPattern.MatchString(host) || strings.Contains(host, "..") {
+		return "", fmt.Errorf("hostname %q is not valid", host)
+	}
+	if port != "" && !validPort(port) {
+		return "", fmt.Errorf("port must be a number between 1 and 65535")
+	}
+	if err := checkLiteralHost(host, allowPrivate); err != nil {
+		return "", err
+	}
+	if port != "" {
+		return host + ":" + port, nil
+	}
+	return host, nil
+}
+
+func validPort(port string) bool {
+	if port == "" || !portPattern.MatchString(port) {
+		return false
+	}
+	value, err := strconv.Atoi(port)
+	return err == nil && value >= 1 && value <= 65535
 }
 
 func checkLiteralHost(host string, allowPrivate bool) error {

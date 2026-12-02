@@ -168,6 +168,64 @@ func TestParseRejectsLocalAddressesByDefault(t *testing.T) {
 	}
 }
 
+func TestValidateHostEntry(t *testing.T) {
+	valid := map[string]string{
+		"Git.Example.com":      "git.example.com",
+		" git.example.com ":    "git.example.com",
+		"git.example.com:8443": "git.example.com:8443",
+	}
+	for input, want := range valid {
+		got, err := giturl.ValidateHostEntry(input, false)
+		if err != nil {
+			t.Fatalf("ValidateHostEntry(%q) returned error: %v", input, err)
+		}
+		if got != want {
+			t.Fatalf("ValidateHostEntry(%q) = %q, want %q", input, got, want)
+		}
+	}
+
+	bad := []string{
+		"",
+		"https://git.example.com",
+		"git.example.com/path",
+		"git.example.com?x=1",
+		"user@git.example.com",
+		"git.example.com:0",
+		"git.example.com:70000",
+		"git.example.com:abc",
+		"localhost",
+		"127.0.0.1",
+	}
+	for _, input := range bad {
+		if got, err := giturl.ValidateHostEntry(input, false); err == nil {
+			t.Fatalf("ValidateHostEntry(%q) = %q, want error", input, got)
+		}
+	}
+
+	if got, err := giturl.ValidateHostEntry("127.0.0.1", true); err != nil || got != "127.0.0.1" {
+		t.Fatalf("ValidateHostEntry private with opt-in = %q, %v", got, err)
+	}
+}
+
+func TestUniqueHosts(t *testing.T) {
+	got := giturl.UniqueHosts(
+		[]string{"GitHub.com", "gitlab.com"},
+		[]string{"github.com", "", " git.example.com "},
+	)
+	want := []string{"github.com", "gitlab.com", "git.example.com"}
+	if len(got) != len(want) {
+		t.Fatalf("UniqueHosts = %v, want %v", got, want)
+	}
+	for index := range want {
+		if got[index] != want[index] {
+			t.Fatalf("UniqueHosts = %v, want %v", got, want)
+		}
+	}
+	if !giturl.ContainsHost("GITHUB.COM", got) {
+		t.Fatal("ContainsHost did not match case-insensitively")
+	}
+}
+
 func TestResolveHostBlocksPrivateAddresses(t *testing.T) {
 	restore := giturl.SetLookupIPForTest(func(string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("10.0.0.5")}, nil

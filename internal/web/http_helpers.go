@@ -23,22 +23,26 @@ const (
 type sessionContextKey struct{}
 
 type pageData struct {
-	Title         string
-	LoggedIn      bool
-	CSRF          string
-	Roots         []config.Root
-	DefaultRoot   string
-	Categories    []string
-	Repos         []store.Repo
-	Repo          store.Repo
-	Sort          string
-	View          string
-	Compact       bool
-	Query         string
-	CheckInterval string
-	Notice        string
-	Error         string
-	Version       string
+	Title             string
+	LoggedIn          bool
+	CSRF              string
+	Roots             []config.Root
+	DefaultRoot       string
+	Categories        []string
+	Repos             []store.Repo
+	Repo              store.Repo
+	Sort              string
+	View              string
+	Compact           bool
+	Query             string
+	CheckInterval     string
+	BuiltInHosts      []string
+	EnvHosts          []string
+	CustomHosts       []string
+	AllowPrivateHosts bool
+	Notice            string
+	Error             string
+	Version           string
 }
 
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {

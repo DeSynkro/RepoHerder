@@ -104,6 +104,7 @@ operator deliberately mounted.
 {
   "version": 1,
   "admin_password_hash": "argon2id$...",
+  "custom_hosts": ["git.example.com"],
   "repos": [
     {
       "id": "8f3a1c2d",
@@ -188,10 +189,12 @@ instead of silently starting empty.
 - No Docker socket.
 - First-run admin account, session cookies, CSRF tokens, Origin checks and
   login rate limiting.
-- Repository URLs are HTTPS only. The host must be in `REPOHERDER_ALLOWED_HOSTS`
-  (default `github.com`, `gitlab.com` and `codeberg.org`, with `www.` forms).
+- Repository URLs are HTTPS only. GitHub, GitLab and Codeberg are always
+  allowed. `REPOHERDER_ALLOWED_HOSTS` and the **Hosts** page add more hosts;
+  they never remove the built-in three.
 - Hostnames that resolve to loopback, link-local or private addresses are
-  rejected unless `REPOHERDER_ALLOW_PRIVATE_HOSTS=true`.
+  rejected unless `REPOHERDER_ALLOW_PRIVATE_HOSTS=true`. Adding a host from the
+  UI uses the same check.
 - Owner, group and repository names are validated and joined with
   `filepath.Join` only after a containment check. Existing symlinks in the
   destination path are rejected.
@@ -213,8 +216,11 @@ instead of silently starting empty.
 - Sort by category, owner, name, status, last check or last update; choose a
   comfortable or compact list. Both preferences are stored in a browser cookie.
 - Change the admin password; a successful change rotates every session.
-- Add form: URL, optional branch, optional category, optional flat layout,
-  optional host folder, storage root or custom directory.
+- **Hosts** page: the built-in hosts, hosts from the environment, and
+  UI-added hosts. Adding one requires a trust confirmation; removing one only
+  blocks new repositories on that host.
+- Add form: URL, optional branch, optional category, optional host folder,
+  optional flat layout, storage root or custom directory.
 - Actions: download the last synced commit as a ZIP, sync now, sync all active
   repositories, pause/resume, remove from RepoHerder.
 - Each card shows the last check (relative), last commit SHA and commit
@@ -241,6 +247,10 @@ instead of silently starting empty.
 - **Host folder is opt-in**: existing GitHub paths keep their `owner/repo`
   shape. Users who track the same name on two hosts tick **Include host
   folder** instead of migrating every checkout.
+- **Custom hosts are UI-managed but additive**: the built-in hosts stay
+  allowed, and custom hosts are stored in `state.json`. This avoids editing
+  Compose for a self-hosted server while keeping the built-in list predictable.
+  Credentials stay in the environment; the UI never stores a token.
 - **Remove keeps files by default**: deleting a checkout is opt-in. The delete
   path is re-derived from the stored root, category, host, owner and repository,
   so a tampered state file cannot point it at an arbitrary directory.

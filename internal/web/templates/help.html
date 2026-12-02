@@ -15,6 +15,7 @@
       <li>Choose where the checkout should live and submit the form.</li>
     </ol>
     <p class="muted">The clone starts in the background. The dashboard refreshes on its own.</p>
+    <p class="muted">Another host? Open <strong>Hosts</strong> in the header, add its hostname, and tick the trust box. Only add a server you control or trust.</p>
   </section>
 
   <section class="card help-section">
@@ -80,7 +81,7 @@
     <pre><code>REPOHERDER_GITHUB_TOKEN=...
 REPOHERDER_GITLAB_TOKEN=...
 REPOHERDER_CODEBERG_TOKEN=...</code></pre>
-    <p class="muted">For a self-hosted server, add its hostname to <code>REPOHERDER_ALLOWED_HOSTS</code> and put the token in <code>REPOHERDER_HOST_TOKENS</code>, for example <code>git.example.com=username:token</code>.</p>
+    <p class="muted">For a self-hosted server, add its hostname on the <strong>Hosts</strong> page (or with <code>REPOHERDER_ALLOWED_HOSTS</code>) and put the token in <code>REPOHERDER_HOST_TOKENS</code>, for example <code>git.example.com=username:token</code>.</p>
     <p class="muted">Tokens are read from the environment, are only sent to the matching host, and are never shown in the UI or written to <code>data/state.json</code>.</p>
   </section>
 </div>

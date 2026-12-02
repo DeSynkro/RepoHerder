@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/desynkro/repoherder/internal/config"
+	"github.com/desynkro/repoherder/internal/giturl"
 	"github.com/desynkro/repoherder/internal/store"
 	"github.com/desynkro/repoherder/internal/web"
 )
@@ -691,6 +693,129 @@ func TestAddRepoHostFolderAllowsSameNameAcrossHosts(t *testing.T) {
 		if !want[repo.Path] {
 			t.Fatalf("unexpected path %q", repo.Path)
 		}
+	}
+}
+
+func TestHostsRequiresAuth(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	env.client = &http.Client{}
+
+	response, err := env.client.Get(env.server.URL + "/hosts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("GET /hosts = %d, want the login page", response.StatusCode)
+	}
+	if location := response.Request.URL.Path; location != "/login" {
+		t.Fatalf("redirected to %q, want /login", location)
+	}
+}
+
+func TestHostsPageShowsBuiltIns(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	status, body := env.get(t, "/hosts")
+	if status != http.StatusOK {
+		t.Fatalf("GET /hosts = %d, want 200", status)
+	}
+	for _, want := range []string{"github.com", "gitlab.com", "codeberg.org", `name="trust"`, "Only add a server you control"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("hosts page is missing %q", want)
+		}
+	}
+}
+
+func TestAddCustomHostAllowsRepository(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	restore := giturl.SetLookupIPForTest(func(string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("93.184.216.34")}, nil
+	})
+	defer restore()
+
+	_, body := env.get(t, "/hosts")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/hosts", url.Values{
+		"host":  {"git.example.com"},
+		"trust": {"yes"},
+		"csrf":  {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /hosts = %d, want 200; body:\n%s", status, body)
+	}
+	if hosts := env.store.CustomHosts(); len(hosts) != 1 || hosts[0] != "git.example.com" {
+		t.Fatalf("CustomHosts = %v", hosts)
+	}
+
+	_, body = env.get(t, "/")
+	csrf = extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":  {"https://git.example.com/owner/repo"},
+		"root": {env.cfg.Roots[0].Path},
+		"csrf": {csrf},
+	})
+	if len(env.store.Repos()) != 1 {
+		t.Fatal("repository on a custom host was not added")
+	}
+}
+
+func TestAddCustomHostRequiresTrust(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/hosts")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/hosts", url.Values{
+		"host": {"git.example.com"},
+		"csrf": {csrf},
+	})
+	if len(env.store.CustomHosts()) != 0 {
+		t.Fatal("host was added without the trust checkbox")
+	}
+}
+
+func TestAddCustomHostRejectsBuiltIn(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/hosts")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/hosts", url.Values{
+		"host":  {"gitlab.com"},
+		"trust": {"yes"},
+		"csrf":  {csrf},
+	})
+	if len(env.store.CustomHosts()) != 0 {
+		t.Fatal("built-in host was stored as a custom host")
+	}
+}
+
+func TestRemoveCustomHost(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	restore := giturl.SetLookupIPForTest(func(string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("93.184.216.34")}, nil
+	})
+	defer restore()
+
+	if err := env.store.AddCustomHost("git.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	_, body := env.get(t, "/hosts")
+	csrf := extractCSRF(t, body)
+	// The page has several forms; take the CSRF from the remove form.
+	env.post(t, "/hosts/remove", url.Values{
+		"host": {"git.example.com"},
+		"csrf": {csrf},
+	})
+	if len(env.store.CustomHosts()) != 0 {
+		t.Fatalf("CustomHosts = %v, want empty", env.store.CustomHosts())
 	}
 }
 
