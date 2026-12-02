@@ -1,0 +1,212 @@
+# RepoHerder design
+
+RepoHerder keeps local copies of GitHub repositories up to date. You paste a
+repository URL, choose a storage location, and the app clones it with full
+history. A background scheduler checks the remote on an interval and
+fast-forwards the local checkout when the remote moves.
+
+## Goals
+
+- One small Docker Compose service.
+- Add and remove repositories from a web UI.
+- Clone into a default directory inside the project, or another directory the
+  container has been given access to.
+- Keep normal working trees, not bare mirrors.
+- Keep full git history.
+- Poll repositories cheaply with `git ls-remote`.
+- Update with a fast-forward only; never overwrite local changes.
+- Make the current state obvious: last check, last commit, path, error.
+- Keep all runtime data under `data/` by default.
+- No telemetry, accounts, analytics or external assets.
+
+## Non-goals
+
+- Being a Git server.
+- Browsing or editing source code.
+- Running CI, builds or deployments.
+- Storing credentials in the database.
+- Managing every forge in v1. The first release is GitHub-only.
+- Managing all branches and tags per repository. V1 keeps a full clone of one
+  branch, the repository's default branch unless a branch is supplied.
+
+## Architecture
+
+```
+browser
+  |  HTML forms, no JavaScript required
+  v
+web (net/http + html/template)
+  |  add, pause, sync, remove
+  v
+store (one JSON state file, atomic writes)
+  ^
+  |  status updates
+scheduler (one goroutine + per-repo workers)
+  |
+  v
+gitops (git CLI through os/exec, no shell)
+  |
+  v
+local working trees under an allowed storage root
+```
+
+The app is one Go binary. Templates, CSS and brand assets are embedded with
+`embed`. There is no database server, message queue or separate worker.
+
+## Storage
+
+Default layout:
+
+```
+data/
+  state.json        repository list, status and admin password hash
+  state.json.bak    previous state, replaced on each successful save
+  logs/
+    repoherder.log
+  tmp/              temporary files; cleaned on startup
+  repos/            default clone root
+    <owner>/
+      <repo>/
+```
+
+`REPOHERDER_DATA` changes the data directory. `REPOHERDER_ROOTS` is a
+comma-separated list of clone roots. The first root is the default. The
+default root is created automatically. Extra roots must already exist and be
+mounted in the container.
+
+The web UI only offers roots from `REPOHERDER_ROOTS`. It never accepts a
+free-text host path. This keeps destination paths inside directories the
+operator deliberately mounted.
+
+## Data model
+
+```json
+{
+  "version": 1,
+  "admin_password_hash": "argon2id$...",
+  "repos": [
+    {
+      "id": "8f3a1c2d",
+      "url": "https://github.com/owner/repo",
+      "owner": "owner",
+      "name": "repo",
+      "branch": "main",
+      "root": "/data/repos",
+      "path": "/data/repos/owner/repo",
+      "added_at": "2026-12-02T10:00:00Z",
+      "last_checked_at": "2026-12-02T10:15:00Z",
+      "last_updated_at": "2026-12-02T10:15:02Z",
+      "last_commit": "abc1234",
+      "status": "ok",
+      "message": "",
+      "failures": 0,
+      "next_check_at": "2026-12-02T10:30:00Z",
+      "paused": false
+    }
+  ]
+}
+```
+
+Status values:
+
+| Status | Meaning |
+| --- | --- |
+| `queued` | Waiting for the first clone or the next attempt. |
+| `cloning` | Clone in progress. |
+| `checking` | Remote check in progress. |
+| `ok` | Up to date. |
+| `updated` | Updated successfully on the last check. |
+| `dirty` | Local changes; fetched but not merged. |
+| `diverged` | Local and remote histories cannot fast-forward. |
+| `unreachable` | Remote could not be reached; local copy kept. |
+| `error` | Another operation failed. |
+| `paused` | Scheduler skips this repository. |
+
+A state file is written to a temporary file, synced, then renamed. The
+previous file is kept as `state.json.bak`. A corrupt state file fails startup
+instead of silently starting empty.
+
+## Update lifecycle
+
+1. Scheduler picks a repository whose `next_check_at` is due.
+2. If the directory is missing, clone it.
+3. Ask the remote for the branch head with `git ls-remote --heads`.
+4. If the remote head equals the local `HEAD`, mark `ok` and schedule the next
+   check without downloading anything.
+5. Check `git status --porcelain`. If there are local changes, fetch only and
+   mark `dirty`. The working tree is not touched.
+6. Fetch the branch.
+7. `git merge --ff-only origin/<branch>`.
+8. On success, record the new commit and mark `updated` or `ok`.
+9. On any failure, keep the existing checkout and schedule a retry with
+   exponential backoff.
+
+## Failure handling
+
+| Situation | Behaviour |
+| --- | --- |
+| Clone fails | Remove the partial clone and mark `error`. Retry with backoff. |
+| Repository already exists at the destination | Reject the add. Never overwrite. |
+| Local changes | Fetch only; mark `dirty`. |
+| Local commits or force-push | Fast-forward fails; mark `diverged`. Keep the copy. |
+| Branch missing | Mark `error` with the branch name. |
+| Remote deleted or unreachable | Keep the last good copy; mark `unreachable` or `error`. |
+| Disk full or permission denied | Mark `error`; keep the existing copy. |
+| Two syncs for one repository | Per-repository lock; the second attempt returns "already syncing". |
+| App restarts mid-sync | On startup, `cloning` and `checking` become `queued`. |
+
+## Security
+
+- Non-root container; `cap_drop: ALL`; `no-new-privileges`; read-only root
+  filesystem; temporary files under the data volume.
+- No Docker socket.
+- First-run admin account, session cookies, CSRF tokens, Origin checks and
+  login rate limiting.
+- Repository URLs are HTTPS only. The host must be in `REPOHERDER_ALLOWED_HOSTS`
+  (default `github.com,www.github.com`).
+- Owner and repository names are validated and joined with `filepath.Join`
+  only after a containment check. Existing symlinks in the destination path
+  are rejected.
+- Git runs through `os/exec` with an argument vector, never a shell.
+- Minimal git environment: no terminal prompts, only HTTPS, no LFS smudge, no
+  submodules, no system/global config.
+- The GitHub token comes from the environment. It is never written to the
+  state file or rendered in the UI. Logs redact it.
+- HTML is rendered with `html/template`; response headers include a strict
+  Content-Security-Policy and frame denial.
+- Request bodies are size-limited; login attempts are rate-limited.
+
+## Web UI
+
+- Server-rendered HTML, CSS only. All actions are normal form posts.
+- Dashboard: add form, repository list, status, last check, path and actions.
+- Add form: URL, optional branch, storage root.
+- Actions: sync now, pause/resume, remove from RepoHerder.
+- Removing a repository does not delete its files. This is deliberate; the
+  user can remove the directory themselves.
+- Login, first-run setup and delete confirmation are separate pages.
+- Light and dark themes follow `prefers-color-scheme`.
+
+## Decisions
+
+- **Go over Rust/Python**: one static binary, standard library HTTP and
+  templates, low memory, small dependency surface.
+- **JSON state over SQLite**: the data is a short list; atomic JSON writes are
+  enough and remove a database dependency.
+- **No JavaScript**: core actions are forms. Status updates when the page is
+  refreshed.
+- **Default branch only**: a normal checkout with full history. Mirroring all
+  branches and tags is a future feature.
+- **GitHub-only v1**: reduces URL validation and SSRF surface. The allowed
+  host list is configurable for future forges.
+- **Remove does not delete files**: avoids destructive mistakes and keeps the
+  app's file deletion surface small.
+
+## Future ideas
+
+- GitLab and self-hosted Git support with a host allowlist.
+- Optional all-branch mirror mode.
+- Per-repository polling interval.
+- A "repair" action for diverged repositories with an explicit confirmation.
+- Import existing clones by scanning a root.
+- Optional webhook-triggered checks.

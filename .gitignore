@@ -1,0 +1,20 @@
+# Runtime data
+/data/*
+!/data/.gitkeep
+
+# Local build toolchain and caches
+/.cache/
+
+# Go test and build output
+*.test
+*.out
+/coverage/
+/dist/
+
+# Local configuration
+.env
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
