@@ -78,6 +78,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /login", s.handleLoginGet)
 	mux.HandleFunc("POST /login", s.handleLoginPost)
 	mux.HandleFunc("POST /logout", s.requireAuth(s.handleLogout))
+	mux.HandleFunc("GET /api/repos", s.handleRepoFragment)
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("POST /repos", s.requireAuth(s.handleAddRepo))
 	mux.HandleFunc("GET /repos/{id}/delete", s.requireAuth(s.handleDeleteGet))
@@ -92,11 +93,12 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		headers := w.Header()
-		headers.Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self'; script-src 'none'")
+		headers.Set("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'")
 		headers.Set("X-Content-Type-Options", "nosniff")
 		headers.Set("X-Frame-Options", "DENY")
 		headers.Set("Referrer-Policy", "no-referrer")
 		headers.Set("Cross-Origin-Opener-Policy", "same-origin")
+		headers.Set("Cache-Control", "no-store")
 		next.ServeHTTP(w, r)
 	})
 }
@@ -124,7 +126,12 @@ func parseTemplates() map[string]*template.Template {
 	pages := make(map[string]*template.Template)
 	for _, page := range []string{"index.html", "login.html", "setup.html", "delete.html"} {
 		tmpl := template.New("layout").Funcs(functions)
-		tmpl = template.Must(tmpl.ParseFS(assets, "templates/layout.html", "templates/"+page))
+		tmpl = template.Must(tmpl.ParseFS(
+			assets,
+			"templates/layout.html",
+			"templates/repo-list.html",
+			"templates/"+page,
+		))
 		pages[page] = tmpl
 	}
 	return pages

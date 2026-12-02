@@ -29,7 +29,8 @@ one page.
 - **Go**: one static binary, standard library HTTP/templates and low memory.
 - **JSON state**: the working set is a short list; atomic writes are enough and
   there is no database to run or back up.
-- **No JavaScript**: every action is a form. CSS handles the presentation.
+- **No JavaScript framework**: every action is a form. One small local script
+  refreshes the repository list; CSS handles the presentation.
 - **Default branch only**: a normal checkout with full history. All-branch
   mirroring is a separate feature.
 - **GitHub only in v1**: strict URL validation is easier to reason about.

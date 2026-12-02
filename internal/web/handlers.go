@@ -1,9 +1,11 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -176,6 +178,39 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	data.Categories = categoryNames(repos)
 	data.Repos = repos
 	s.render(w, "index.html", http.StatusOK, data)
+}
+
+func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
+	found, ok := s.sessionFromRequest(r)
+	if !ok {
+		http.Error(w, "not logged in", http.StatusUnauthorized)
+		return
+	}
+
+	repos := s.store.Repos()
+	sortRepos(repos)
+
+	data := s.baseData(r, "Repositories")
+	data.LoggedIn = true
+	data.CSRF = found.CSRF
+	data.Categories = categoryNames(repos)
+	data.Repos = repos
+
+	var fragment bytes.Buffer
+	if err := s.pages["index.html"].ExecuteTemplate(&fragment, "repoList", data); err != nil {
+		s.logger.Error("render repository fragment", "error", err)
+		http.Error(w, "could not render repositories", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(struct {
+		Count int    `json:"count"`
+		HTML  string `json:"html"`
+	}{
+		Count: len(repos),
+		HTML:  fragment.String(),
+	})
 }
 
 func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {

@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -454,6 +455,59 @@ func TestPauseRepository(t *testing.T) {
 	}
 }
 
+func TestRepoFragmentRequiresAuth(t *testing.T) {
+	env := newTestEnv(t)
+	response, err := env.client.Get(env.server.URL + "/api/repos")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("GET /api/repos = %d, want 401", response.StatusCode)
+	}
+}
+
+func TestRepoFragmentAPI(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":      {"https://github.com/owner/repo"},
+		"root":     {env.cfg.Roots[0].Path},
+		"category": {"Tools"},
+		"csrf":     {csrf},
+	})
+
+	response, err := env.client.Get(env.server.URL + "/api/repos")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/repos = %d, want 200", response.StatusCode)
+	}
+
+	var payload struct {
+		Count int    `json:"count"`
+		HTML  string `json:"html"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Count != 1 {
+		t.Fatalf("count = %d, want 1", payload.Count)
+	}
+	if !strings.Contains(payload.HTML, "owner/repo") {
+		t.Fatalf("fragment does not contain the repository:\n%s", payload.HTML)
+	}
+	if !strings.Contains(payload.HTML, "repo-category") {
+		t.Fatalf("fragment does not contain the category badge:\n%s", payload.HTML)
+	}
+}
+
 func TestSecurityHeaders(t *testing.T) {
 	env := newTestEnv(t)
 	response, err := env.client.Get(env.server.URL + "/setup")
@@ -470,5 +524,11 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 	if response.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatal("X-Content-Type-Options is missing")
+	}
+	if response.Header.Get("Cache-Control") != "no-store" {
+		t.Fatal("Cache-Control: no-store is missing")
+	}
+	if !strings.Contains(response.Header.Get("Content-Security-Policy"), "script-src 'self'") {
+		t.Fatal("CSP does not allow the local refresh script")
 	}
 }

@@ -158,7 +158,7 @@ Read [docs/security.md](docs/security.md) before exposing the UI beyond your LAN
 | Part | Technology |
 | --- | --- |
 | Language | Go |
-| Web UI | `net/http` and `html/template`, CSS only |
+| Web UI | `net/http` and `html/template`, CSS, one small refresh script |
 | State | One JSON file with atomic writes |
 | Git | System `git` through `os/exec` |
 | Packaging | Docker Compose |

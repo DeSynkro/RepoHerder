@@ -80,14 +80,16 @@ appear to be the proxy. Use proxy-level rate limiting if that matters.
 
 Every response includes:
 
-- `Content-Security-Policy` with `script-src 'none'`, `style-src 'self'`,
+- `Content-Security-Policy` with `script-src 'self'`, `style-src 'self'`,
   `frame-ancestors 'none'` and `form-action 'self'`.
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
 - `Referrer-Policy: no-referrer`
 - `Cross-Origin-Opener-Policy: same-origin`
 
-The UI has no JavaScript, no CDN assets, no inline styles and no external fonts.
+The UI has one small local script for status refreshes. It has no framework, no
+CDN assets, no inline scripts, no inline styles and no external fonts. Every
+action still works with JavaScript disabled.
 
 ## Container
 

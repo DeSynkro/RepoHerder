@@ -79,7 +79,9 @@ repository. The dashboard should move from `Queued` to `Up to date`.
 - Comments should explain why a rule exists, especially around paths,
   timeouts, locking and security.
 - Never pass user input to a shell. Use `exec.Command` with separate arguments.
-- Keep the UI server-rendered and JavaScript-free.
+- Keep the UI server-rendered and framework-free. The only script is the small
+  status refresher in `internal/web/static/app.js`; core actions must work
+  without it.
 
 ## Commits
 

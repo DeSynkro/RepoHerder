@@ -33,7 +33,7 @@ fast-forwards the local checkout when the remote moves.
 
 ```
 browser
-  |  HTML forms, no JavaScript required
+  |  HTML forms; small optional refresh script
   v
 web (net/http + html/template)
   |  add, pause, sync, remove
@@ -198,8 +198,8 @@ instead of silently starting empty.
   templates, low memory, small dependency surface.
 - **JSON state over SQLite**: the data is a short list; atomic JSON writes are
   enough and remove a database dependency.
-- **No JavaScript**: core actions are forms. Status updates when the page is
-  refreshed.
+- **No JavaScript framework**: core actions are forms. One small local script
+  refreshes the repository list in place, and the page still works without it.
 - **Default branch only**: a normal checkout with full history. Mirroring all
   branches and tags is a future feature.
 - **GitHub-only v1**: reduces URL validation and SSRF surface. The allowed

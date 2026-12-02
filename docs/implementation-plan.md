@@ -12,7 +12,7 @@
 
 - Runtime state lives under `data/` and checkouts under `repos/` by default; no loose project files.
 - One Docker Compose service; `docker compose up -d --build` must be the start command.
-- No JavaScript required for any function. No telemetry, analytics, CDNs or external fonts.
+- No JavaScript required for core actions. No telemetry, analytics, CDNs or external fonts.
 - GitHub-only v1. HTTPS-only repository URLs. Full clone of one branch with history.
 - Never overwrite local changes, local commits or a diverged history.
 - All documents live under `docs/`, except `README.md` and `LICENSE`.

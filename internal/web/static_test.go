@@ -22,6 +22,22 @@ func TestStaticCSSIsServed(t *testing.T) {
 	}
 }
 
+func TestAppJSIsServed(t *testing.T) {
+	env := newTestEnv(t)
+	response, err := env.client.Get(env.server.URL + "/static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("GET /static/app.js = %d, want 200", response.StatusCode)
+	}
+	if contentType := response.Header.Get("Content-Type"); !strings.Contains(contentType, "javascript") {
+		t.Fatalf("Content-Type = %q, want JavaScript", contentType)
+	}
+}
+
 func TestBrandAssetsAreServed(t *testing.T) {
 	env := newTestEnv(t)
 	for _, path := range []string{
