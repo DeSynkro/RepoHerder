@@ -1426,7 +1426,7 @@ func TestDashboardShowsLastSyncedTimestamp(t *testing.T) {
 	if !strings.Contains(body, "Last commit") {
 		t.Fatal("last commit label is missing")
 	}
-	if !strings.Contains(body, "2026") {
+	if !strings.Contains(body, "Dec") {
 		t.Fatal("timestamp is missing")
 	}
 	if !strings.Contains(body, `datetime="2026-12-02T12:34:56Z"`) {

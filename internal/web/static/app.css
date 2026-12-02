@@ -1144,7 +1144,8 @@ svg {
   flex-wrap: wrap;
   font-size: 13px;
   gap: 4px 10px;
-  margin-top: 7px;
+  grid-column: 1 / -1;
+  margin-top: 4px;
 }
 
 .repo-times {
@@ -1156,7 +1157,7 @@ svg {
 }
 
 .repo-time-sep::before {
-  color: var(--line-strong);
+  color: var(--ink-3);
   content: "|";
   font-family: var(--mono);
   font-size: 11px;
@@ -1464,10 +1465,14 @@ svg {
 
 /* Hosts */
 
+.stats-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .host-grid {
   display: grid;
   gap: 16px;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
 }
 
 .host-form {
@@ -1475,6 +1480,10 @@ svg {
   flex-direction: column;
   gap: 12px;
   padding: 16px 20px 20px;
+}
+
+.host-form .button {
+  align-self: flex-start;
 }
 
 .host-trust {
@@ -1487,44 +1496,115 @@ svg {
   border-left: 3px solid var(--warning);
   border-radius: 0 6px 6px 0;
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   margin: 0;
   padding: 10px 12px;
 }
 
 .host-section {
-  padding: 16px 20px 4px;
+  padding: 16px 20px;
 }
 
-.host-section h2 {
+.host-section + .host-section {
+  border-top: 1px solid var(--line);
+}
+
+.host-section-head {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.host-section-head h3 {
   font-size: 13px;
-  margin-bottom: 8px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.host-count {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .host-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.host-list li {
+.host-row {
   align-items: center;
+  border-bottom: 1px solid var(--line);
   display: flex;
-  gap: 8px;
-  min-height: 32px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
 }
 
-.host-list form {
+.host-row:last-child {
+  border-bottom: 0;
+}
+
+.host-icon {
+  align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink-3);
+  display: flex;
+  flex: 0 0 30px;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
+}
+
+.host-icon svg {
+  height: 16px;
+  width: 16px;
+}
+
+.host-name {
+  min-width: 0;
+}
+
+.host-name code {
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+.host-badge {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 3px 6px;
+  white-space: nowrap;
+}
+
+.host-badge-custom {
+  background: var(--accent-soft);
+  border-color: rgba(47, 127, 211, 0.22);
+  color: var(--accent-strong);
+}
+
+.host-row form {
   margin-left: auto;
 }
 
-.host-source {
+.host-empty {
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
+  margin: 4px 0 0;
 }
 
 .host-note {
@@ -1958,6 +2038,18 @@ body.is-app .toast-stack {
 @media (max-width: 620px) {
   .stat-row {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .stat-row.stats-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stat-row.stats-three .stat {
+    padding: 14px;
+  }
+
+  .stat-row.stats-three .stat-note {
+    display: none;
   }
 
   .add-grid .field,

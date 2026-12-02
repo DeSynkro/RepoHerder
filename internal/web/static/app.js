@@ -45,12 +45,13 @@
         continue;
       }
       const pad = (value) => String(value).padStart(2, "0");
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       const hours = date.getHours();
       const displayHour = hours % 12 || 12;
       const suffix = hours >= 12 ? "PM" : "AM";
       element.textContent =
-        `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
-        `${pad(displayHour)}:${pad(date.getMinutes())} ${suffix}`;
+        `${months[date.getMonth()]} ${date.getDate()}, ` +
+        `${displayHour}:${pad(date.getMinutes())} ${suffix}`;
     }
   }
 

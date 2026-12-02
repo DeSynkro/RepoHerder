@@ -1,19 +1,25 @@
 # Logo sources
 
-`dog.svg` and `doghead.svg` are the source marks. The generated brand assets in
-this folder are:
+`dog.svg` and `doghead.svg` are the source marks. `dog-inline.svg` and
+`doghead-inline.svg` are the same artwork with the exported CSS classes folded
+into `fill` attributes, so the SVGs render everywhere — including places that
+strip `<style>` elements.
+
+The generated brand assets are:
 
 - `icon.svg`, `logo.svg` — the dog head on a blue app tile
-- `favicon.svg` — just the puppy's head, no tile
-- `banner.svg` — the full dog with the wordmark and sync motif
-- `lockup.svg` and `lockup-dark.svg` — the head and wordmark on a transparent
-  background, for light and dark themes
+- `favicon.svg` — just the puppy's head, cropped tight
+- `banner.svg` — the full dog with the wordmark and a small sync line
+- `lockup.svg`, `lockup-dark.svg` — horizontal lockups
+- `lockup-auth.svg`, `lockup-auth-dark.svg` — centred vertical lockups for the
+  login page
 
-The app serves copies from `internal/web/static/brand/`. After editing anything
-here, run:
+Rebuild everything after editing the source art:
 
 ```sh
+python3 logos/build.py
 ./logos/sync.sh
 ```
 
-That copies the generated files into the embedded static directory.
+The app serves the copies in `internal/web/static/brand/`; `sync.sh` keeps them
+in step with this folder.

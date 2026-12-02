@@ -221,7 +221,7 @@ func statusClass(status string) string {
 	}
 }
 
-const timestampLayout = "2006-01-02 03:04:05 PM"
+const timestampLayout = "Jan 2, 3:04 PM"
 
 func formatTime(value time.Time) string {
 	if value.IsZero() {

@@ -50,6 +50,8 @@ func TestBrandAssetsAreServed(t *testing.T) {
 		"/static/brand/banner.svg",
 		"/static/brand/lockup.svg",
 		"/static/brand/lockup-dark.svg",
+		"/static/brand/lockup-auth.svg",
+		"/static/brand/lockup-auth-dark.svg",
 		"/static/fonts/manrope-latin.woff2",
 		"/static/fonts/openmono-latin.woff2",
 	} {

@@ -7,6 +7,24 @@
   </div>
 </div>
 
+<section class="stat-row stats-three" aria-label="Host overview">
+  <article class="stat">
+    <p class="stat-label">Built in</p>
+    <p class="stat-value">{{len .BuiltInHosts}}</p>
+    <p class="stat-note">Always available</p>
+  </article>
+  <article class="stat">
+    <p class="stat-label">Env</p>
+    <p class="stat-value">{{len .EnvHosts}}</p>
+    <p class="stat-note">From <code>.env</code></p>
+  </article>
+  <article class="stat">
+    <p class="stat-label">Custom</p>
+    <p class="stat-value">{{len .CustomHosts}}</p>
+    <p class="stat-note">Managed here</p>
+  </article>
+</section>
+
 <div class="host-grid">
   <section class="panel">
     <div class="panel-head">
@@ -33,40 +51,70 @@
   </section>
 
   <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Allowed hosts</h2>
+        <p>Only these hosts can be cloned from</p>
+      </div>
+    </div>
+
     <div class="host-section">
-      <h2>Built in</h2>
+      <div class="host-section-head">
+        <h3>Built in</h3>
+        <span class="host-count">{{len .BuiltInHosts}}</span>
+      </div>
       <ul class="host-list">
-        {{range .BuiltInHosts}}<li><code>{{.}}</code><span class="host-source">always allowed</span></li>{{end}}
+        {{range .BuiltInHosts}}
+        <li class="host-row">
+          <span class="host-icon">{{template "icon-server"}}</span>
+          <span class="host-name"><code>{{.}}</code></span>
+          <span class="host-badge">Built in</span>
+        </li>
+        {{end}}
       </ul>
     </div>
 
     {{if .EnvHosts}}
     <div class="host-section">
-      <h2>From the environment</h2>
+      <div class="host-section-head">
+        <h3>From the environment</h3>
+        <span class="host-count">{{len .EnvHosts}}</span>
+      </div>
       <ul class="host-list">
-        {{range .EnvHosts}}<li><code>{{.}}</code><span class="host-source">REPOHERDER_ALLOWED_HOSTS</span></li>{{end}}
+        {{range .EnvHosts}}
+        <li class="host-row">
+          <span class="host-icon">{{template "icon-server"}}</span>
+          <span class="host-name"><code>{{.}}</code></span>
+          <span class="host-badge">Environment</span>
+        </li>
+        {{end}}
       </ul>
     </div>
     {{end}}
 
     <div class="host-section">
-      <h2>Added here</h2>
+      <div class="host-section-head">
+        <h3>Added here</h3>
+        <span class="host-count">{{len .CustomHosts}}</span>
+      </div>
       {{if .CustomHosts}}
       <ul class="host-list">
         {{range .CustomHosts}}
-        <li>
-          <code>{{.}}</code>
+        <li class="host-row">
+          <span class="host-icon">{{template "icon-server"}}</span>
+          <span class="host-name"><code>{{.}}</code></span>
+          <span class="host-badge host-badge-custom">Custom</span>
           <form method="post" action="/hosts/remove">
             <input type="hidden" name="csrf" value="{{$.CSRF}}">
             <input type="hidden" name="host" value="{{.}}">
-            <button class="button button-danger-quiet button-small" type="submit">Remove</button>
+            <button class="icon-button icon-danger" type="submit" title="Remove host" aria-label="Remove host">{{template "icon-trash"}}</button>
           </form>
         </li>
         {{end}}
       </ul>
       <p class="muted">Removing a host only stops new repositories from being added. Existing repositories on it keep syncing.</p>
       {{else}}
-      <p class="muted">No custom hosts yet.</p>
+      <p class="host-empty">No custom hosts yet. Add one above when you need it.</p>
       {{end}}
     </div>
   </section>
