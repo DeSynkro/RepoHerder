@@ -39,15 +39,17 @@ func run() error {
 		return err
 	}
 
+	// Create the writable directories before opening the log file so a
+	// permission problem points at ./data rather than at a missing logger.
+	if err := prepareDirectories(cfg); err != nil {
+		return err
+	}
+
 	logger, closeLog, err := newLogger(cfg.DataDir)
 	if err != nil {
 		return err
 	}
 	defer closeLog()
-
-	if err := prepareDirectories(cfg); err != nil {
-		return err
-	}
 
 	st, err := store.Open(cfg.DataDir)
 	if err != nil {
@@ -108,7 +110,7 @@ func prepareDirectories(cfg config.Config) error {
 		filepath.Join(cfg.DataDir, "home"),
 	} {
 		if err := os.MkdirAll(directory, 0700); err != nil {
-			return fmt.Errorf("create %s: %w", directory, err)
+			return fmt.Errorf("create %s: %w (check that ./data is owned by PUID:PGID)", directory, err)
 		}
 	}
 

@@ -19,13 +19,23 @@ moves. It never overwrites local changes.
 
 ## Quick start
 
+No configuration is required for public repositories. From the project
+directory:
+
 ```sh
-cp .env.example .env
-docker compose up -d --build
+docker compose up --build
 ```
 
 Open <http://localhost:8080> and create the admin password on the first-run
 screen. That is the only required setup step.
+
+For a private repository token, a different port, or another clone directory,
+copy `.env.example` to `.env` and edit it first:
+
+```sh
+cp .env.example .env
+docker compose up --build
+```
 
 To stop it:
 
@@ -89,7 +99,7 @@ write to the host directory. Set `PUID` and `PGID` in `.env` to match its owner.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PUID` / `PGID` | `1000` / `1000` | Owner of `./data` and cloned files |
+| `PUID` / `PGID` | `1000` / `1000` | Owner of `./data` and cloned files; set these if your host user is not UID/GID 1000 |
 | `REPOHERDER_PORT` | `8080` | Host port for the web UI |
 | `GITHUB_TOKEN` | empty | Optional token for private repositories |
 | `REPOHERDER_CHECK_INTERVAL` | `15m` | How often repositories are checked |
