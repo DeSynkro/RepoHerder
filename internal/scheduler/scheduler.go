@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/desynkro/repoherder/internal/gitops"
 	"github.com/desynkro/repoherder/internal/store"
 )
 
@@ -195,6 +197,15 @@ func (s *Scheduler) syncRepo(ctx context.Context, id string, now time.Time) erro
 	if !s.git.IsWorkTree(repo.Path) {
 		return s.clone(ctx, repo, now)
 	}
+	if repo.ReplaceBackup != "" {
+		// A previous run cloned successfully but stopped before recording it.
+		if err := s.discardReplaceBackup(repo); err != nil {
+			s.logger.Warn("remove replaced checkout", "repo", repo.ID, "path", repo.ReplaceBackup, "error", err)
+		}
+		if err := s.update(repo.ID, func(current *store.Repo) { current.ReplaceBackup = "" }); err != nil {
+			return err
+		}
+	}
 	return s.updateCheckout(ctx, repo, now)
 }
 
@@ -207,17 +218,21 @@ func (s *Scheduler) clone(ctx context.Context, repo store.Repo, now time.Time) e
 	if branch == "" {
 		resolved, err := s.git.DefaultBranch(ctx, repo.URL)
 		if err != nil {
-			return s.fail(repo, now, "error", err)
+			return s.failClone(repo, now, err)
 		}
 		branch = resolved
 	}
 
 	if _, err := s.git.Clone(ctx, repo.URL, branch, repo.Path); err != nil {
-		return s.fail(repo, now, "error", err)
+		return s.failClone(repo, now, err)
 	}
 	head, commitAt, err := s.git.HeadInfo(ctx, repo.Path)
 	if err != nil {
-		return s.fail(repo, now, "error", err)
+		return s.failClone(repo, now, err)
+	}
+
+	if err := s.discardReplaceBackup(repo); err != nil {
+		s.logger.Warn("remove replaced checkout", "repo", repo.ID, "path", repo.ReplaceBackup, "error", err)
 	}
 
 	return s.update(repo.ID, func(current *store.Repo) {
@@ -230,7 +245,51 @@ func (s *Scheduler) clone(ctx context.Context, repo store.Repo, now time.Time) e
 		current.LastUpdatedAt = now
 		current.Failures = 0
 		current.NextCheckAt = now.Add(s.interval)
+		current.ReplaceBackup = ""
 	})
+}
+
+// failClone marks a first checkout as failed. If the repository is replacing an
+// existing folder, the old folder is moved back so the user is not left without
+// either copy.
+func (s *Scheduler) failClone(repo store.Repo, now time.Time, cause error) error {
+	message := cause
+	if repo.ReplaceBackup != "" {
+		if err := s.restoreReplaceBackup(repo); err != nil {
+			s.logger.Error("restore replaced checkout", "repo", repo.ID, "path", repo.ReplaceBackup, "error", err)
+			message = fmt.Errorf("%w; the previous folder is still at %s", cause, repo.ReplaceBackup)
+		} else {
+			message = fmt.Errorf("%w; the previous folder was restored", cause)
+		}
+		if err := s.update(repo.ID, func(current *store.Repo) { current.ReplaceBackup = "" }); err != nil {
+			return err
+		}
+	}
+	return s.fail(repo, now, "error", message)
+}
+
+// replaceBackupPath reports whether path is the backup created for this
+// repository, so a corrupted state file cannot point the cleanup elsewhere.
+func replaceBackupPath(repo store.Repo) bool {
+	return repo.ReplaceBackup != "" &&
+		strings.HasPrefix(repo.ReplaceBackup, repo.Path+".replaced-")
+}
+
+func (s *Scheduler) restoreReplaceBackup(repo store.Repo) error {
+	if !replaceBackupPath(repo) {
+		return fmt.Errorf("refusing to restore unexpected backup path")
+	}
+	if err := os.RemoveAll(repo.Path); err != nil {
+		return err
+	}
+	return os.Rename(repo.ReplaceBackup, repo.Path)
+}
+
+func (s *Scheduler) discardReplaceBackup(repo store.Repo) error {
+	if !replaceBackupPath(repo) {
+		return nil
+	}
+	return os.RemoveAll(repo.ReplaceBackup)
 }
 
 func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now time.Time) error {
@@ -249,6 +308,9 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 
 	remoteHead, err := s.git.RemoteHead(ctx, repo.URL, branch)
 	if err != nil {
+		if errors.Is(err, gitops.ErrBranchMissing) {
+			return s.fail(repo, now, "error", err)
+		}
 		return s.fail(repo, now, "unreachable", err)
 	}
 
@@ -350,15 +412,21 @@ func (s *Scheduler) update(id string, fn func(*store.Repo)) error {
 }
 
 func (s *Scheduler) backoff(failures int) time.Duration {
+	// One hour is the ceiling for short intervals. A longer configured
+	// interval is already slower than that, so it must never be shortened.
+	ceiling := time.Hour
+	if s.interval > ceiling {
+		ceiling = s.interval
+	}
 	duration := s.interval
 	for i := 1; i < failures; i++ {
-		if duration >= time.Hour {
+		if duration >= ceiling {
 			break
 		}
 		duration *= 2
 	}
-	if duration > time.Hour {
-		duration = time.Hour
+	if duration > ceiling {
+		duration = ceiling
 	}
 	return duration
 }

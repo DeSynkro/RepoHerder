@@ -3,13 +3,16 @@ package scheduler_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/desynkro/repoherder/internal/gitops"
 	"github.com/desynkro/repoherder/internal/scheduler"
 	"github.com/desynkro/repoherder/internal/store"
 )
@@ -291,6 +294,130 @@ func TestFailureSchedulesBackoff(t *testing.T) {
 	}
 	if !got.NextCheckAt.Equal(now.Add(15 * time.Minute)) {
 		t.Fatalf("next check = %v, want %v", got.NextCheckAt, now.Add(15*time.Minute))
+	}
+}
+
+func TestFailureKeepsLongInterval(t *testing.T) {
+	fake := newFakeGit()
+	fake.remoteErr = errors.New("network down")
+
+	dir := t.TempDir()
+	st, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := store.Repo{
+		ID:      "abc",
+		URL:     "https://github.com/owner/repo",
+		Owner:   "owner",
+		Name:    "repo",
+		Branch:  "main",
+		Root:    dir,
+		Path:    filepath.Join(dir, "repos", "owner", "repo"),
+		Status:  "queued",
+		AddedAt: time.Now().UTC(),
+	}
+	if err := st.Add(repo); err != nil {
+		t.Fatal(err)
+	}
+
+	s := scheduler.New(st, fake, 2*time.Hour, time.Minute, 1, testLogger())
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	s.RunOnce(context.Background(), now)
+
+	got, _ := st.Repo("abc")
+	if !got.NextCheckAt.Equal(now.Add(2 * time.Hour)) {
+		t.Fatalf("next check = %v, want %v", got.NextCheckAt, now.Add(2*time.Hour))
+	}
+}
+
+func TestMissingBranchIsAnError(t *testing.T) {
+	fake := newFakeGit()
+	fake.remoteErr = fmt.Errorf("branch %q: %w", "main", gitops.ErrBranchMissing)
+	s, st, _ := newScheduler(t, fake)
+
+	s.RunOnce(context.Background(), time.Now())
+
+	got, _ := st.Repo("abc")
+	if got.Status != "error" {
+		t.Fatalf("status = %q, want error", got.Status)
+	}
+}
+
+func newReplaceRepo(t *testing.T, withCloneError bool) (*fakeGit, *store.Store, store.Repo, string) {
+	t.Helper()
+
+	dir := t.TempDir()
+	fake := newFakeGit()
+	fake.workTree = false
+	if withCloneError {
+		fake.cloneErr = errors.New("clone failed")
+	}
+
+	st, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "repos", "owner", "repo")
+	backup := path + ".replaced-20261202-120000"
+	if err := os.MkdirAll(backup, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(backup, "keep.txt"), []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	repo := store.Repo{
+		ID:            "abc",
+		URL:           "https://github.com/owner/repo",
+		Owner:         "owner",
+		Name:          "repo",
+		Branch:        "main",
+		Root:          dir,
+		Path:          path,
+		Status:        "queued",
+		ReplaceBackup: backup,
+		AddedAt:       time.Now().UTC(),
+	}
+	if err := st.Add(repo); err != nil {
+		t.Fatal(err)
+	}
+	return fake, st, repo, backup
+}
+
+func TestFailedReplaceRestoresOldFolder(t *testing.T) {
+	fake, st, repo, _ := newReplaceRepo(t, true)
+	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, testLogger())
+
+	s.RunOnce(context.Background(), time.Now())
+
+	got, _ := st.Repo(repo.ID)
+	if got.Status != "error" {
+		t.Fatalf("status = %q, want error", got.Status)
+	}
+	if got.ReplaceBackup != "" {
+		t.Fatalf("replace backup = %q, want cleared", got.ReplaceBackup)
+	}
+	if _, err := os.Stat(filepath.Join(repo.Path, "keep.txt")); err != nil {
+		t.Fatalf("old folder was not restored: %v", err)
+	}
+}
+
+func TestSuccessfulReplaceDiscardsOldFolder(t *testing.T) {
+	fake, st, repo, backup := newReplaceRepo(t, false)
+	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, testLogger())
+
+	s.RunOnce(context.Background(), time.Now())
+
+	got, _ := st.Repo(repo.ID)
+	if got.Status != "ok" {
+		t.Fatalf("status = %q, want ok", got.Status)
+	}
+	if got.ReplaceBackup != "" {
+		t.Fatalf("replace backup = %q, want cleared", got.ReplaceBackup)
+	}
+	if _, err := os.Stat(backup); !os.IsNotExist(err) {
+		t.Fatalf("old folder still exists after a successful clone: %v", err)
 	}
 }
 

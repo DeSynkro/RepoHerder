@@ -1,0 +1,33 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <p class="page-kicker">Replace existing folder</p>
+    <h1>A folder already exists</h1>
+    <p class="page-sub">RepoHerder will not overwrite an existing folder without your confirmation.</p>
+  </div>
+</div>
+
+<section class="panel auth-card narrow">
+  <p class="path-line"><strong>A folder already exists at <code class="path">{{.ReplacePath}}</code></strong></p>
+
+  <p class="danger-hint"><strong>Replacing it will permanently delete everything inside.</strong> This includes local changes, uploads, config files, and anything else Git does not track. <strong>This cannot be undone!</strong></p>
+
+  <p>RepoHerder will move the old folder aside, clone the repository fresh, and delete the old copy only after the clone succeeds. If the clone fails, the old folder is moved back.</p>
+
+  <p>Only continue if you are sure this folder can be destroyed. If you want to keep any of its files, cancel and move or rename the folder yourself, then add the repository again.</p>
+
+  <form method="post" action="/repos/replace" class="stack-form">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="url" value="{{.FormURL}}">
+    <input type="hidden" name="branch" value="{{.FormBranch}}">
+    <input type="hidden" name="category" value="{{.FormCategory}}">
+    <input type="hidden" name="root" value="{{.FormRoot}}">
+    <input type="hidden" name="subdir" value="{{.FormSubdir}}">
+    {{if .FormFlat}}<input type="hidden" name="flat" value="yes">{{end}}
+    {{if .FormIncludeHost}}<input type="hidden" name="include_host" value="yes">{{end}}
+    {{if .FormCustom}}<input type="hidden" name="custom_dir" value="yes">{{end}}
+    <button class="button button-danger" type="submit">Replace folder and clone</button>
+  </form>
+  <p class="cancel"><a href="/#add-repository">Cancel</a></p>
+</section>
+{{end}}

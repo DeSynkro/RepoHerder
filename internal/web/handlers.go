@@ -538,6 +538,104 @@ func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// addForm is the validated result of the Add a repository form. Both the
+// normal add and the replace confirmation use it, so the two paths cannot
+// disagree about the destination.
+type addForm struct {
+	URL         string
+	Branch      string
+	Category    string
+	Root        config.Root
+	Subdir      string
+	Flat        bool
+	IncludeHost bool
+	Custom      bool
+	Ref         giturl.RepoRef
+	Destination string
+}
+
+func (s *Server) parseAddForm(r *http.Request) (addForm, string) {
+	var form addForm
+	form.URL = strings.TrimSpace(r.FormValue("url"))
+	form.Branch = strings.TrimSpace(r.FormValue("branch"))
+	form.Category = canonicalCategory(r.FormValue("category"), categoryNames(s.store.Repos()))
+	form.Flat = r.FormValue("flat") == "yes"
+	form.IncludeHost = r.FormValue("include_host") == "yes"
+	form.Custom = r.FormValue("custom_dir") == "yes"
+
+	form.Root = s.cfg.DefaultRoot()
+	if form.Custom {
+		root, ok := findRoot(s.cfg.Roots, strings.TrimSpace(r.FormValue("root")))
+		if !ok {
+			return form, "Choose a mounted location for the custom directory."
+		}
+		form.Root = root
+		form.Subdir = strings.TrimSpace(r.FormValue("subdir"))
+	}
+
+	if form.Branch != "" && !gitops.ValidBranch(form.Branch) {
+		return form, "That branch name contains characters RepoHerder does not allow."
+	}
+
+	ref, err := giturl.ParseWithOptions(form.URL, giturl.Options{
+		AllowedHosts: s.allowedHosts(),
+		AllowPrivate: s.cfg.AllowPrivateHosts,
+	})
+	if err != nil {
+		message := err.Error()
+		if strings.Contains(message, "is not supported") {
+			message += " Add it under Repository hosts first."
+		}
+		return form, message
+	}
+	if err := giturl.ResolveHost(ref.Host, s.cfg.AllowPrivateHosts); err != nil {
+		return form, err.Error()
+	}
+	form.Ref = ref
+	form.URL = ref.URL
+
+	base, err := storage.SafeSubdir(form.Root.Path, form.Subdir)
+	if err != nil {
+		return form, "That custom directory is not allowed."
+	}
+	destination, err := storage.SafeJoinLayout(base, form.Category, ref.Host, ref.Owner, ref.Name, form.Flat, form.IncludeHost)
+	if err != nil {
+		return form, err.Error()
+	}
+	form.Destination = destination
+	return form, ""
+}
+
+func (s *Server) trackedRepo(form addForm) (store.Repo, bool) {
+	for _, existing := range s.store.Repos() {
+		if strings.EqualFold(existing.URL, form.URL) || existing.Path == form.Destination {
+			return existing, true
+		}
+	}
+	return store.Repo{}, false
+}
+
+func (s *Server) repoFromForm(form addForm) store.Repo {
+	now := s.now().UTC()
+	return store.Repo{
+		ID:          newRepoID(),
+		URL:         form.URL,
+		Host:        form.Ref.Host,
+		Owner:       form.Ref.Owner,
+		Name:        form.Ref.Name,
+		IncludeHost: form.IncludeHost,
+		Category:    form.Category,
+		Subdir:      form.Subdir,
+		Flat:        form.Flat,
+		Branch:      form.Branch,
+		Root:        form.Root.Path,
+		Path:        form.Destination,
+		AddedAt:     now,
+		Status:      "queued",
+		NextCheckAt: now,
+	}
+}
+
 func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	if !parseForm(w, r) {
 		return
@@ -550,95 +648,116 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rawURL := strings.TrimSpace(r.FormValue("url"))
-	branch := strings.TrimSpace(r.FormValue("branch"))
-	category := canonicalCategory(r.FormValue("category"), categoryNames(s.store.Repos()))
-	flat := r.FormValue("flat") == "yes"
-	includeHost := r.FormValue("include_host") == "yes"
-	custom := r.FormValue("custom_dir") == "yes"
-
-	root := s.cfg.DefaultRoot()
-	subdir := ""
-	if custom {
-		rootPath := strings.TrimSpace(r.FormValue("root"))
-		var ok bool
-		root, ok = findRoot(s.cfg.Roots, rootPath)
-		if !ok {
-			redirectWith(w, r, "/", "", "Choose a mounted location for the custom directory.")
-			return
-		}
-		subdir = strings.TrimSpace(r.FormValue("subdir"))
-	}
-
-	if branch != "" && !gitops.ValidBranch(branch) {
-		redirectWith(w, r, "/", "", "That branch name contains characters RepoHerder does not allow.")
+	form, problem := s.parseAddForm(r)
+	if problem != "" {
+		redirectWith(w, r, "/", "", problem)
 		return
 	}
 
-	ref, err := giturl.ParseWithOptions(rawURL, giturl.Options{
-		AllowedHosts: s.allowedHosts(),
-		AllowPrivate: s.cfg.AllowPrivateHosts,
-	})
-	if err != nil {
-		message := err.Error()
-		if strings.Contains(message, "is not supported") {
-			message += " Add it under Repository hosts first."
-		}
-		redirectWith(w, r, "/", "", message)
-		return
-	}
-	if err := giturl.ResolveHost(ref.Host, s.cfg.AllowPrivateHosts); err != nil {
-		redirectWith(w, r, "/", "", err.Error())
+	if existing, ok := s.trackedRepo(form); ok {
+		redirectWith(w, r, "/#repo-"+existing.ID, "",
+			fmt.Sprintf("%s/%s is already tracked.", existing.Owner, existing.Name))
 		return
 	}
 
-	base, err := storage.SafeSubdir(root.Path, subdir)
-	if err != nil {
-		redirectWith(w, r, "/", "", "That custom directory is not allowed.")
+	info, err := os.Lstat(form.Destination)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// The destination is free; continue with a normal add.
+	case err != nil:
+		redirectWith(w, r, "/", "", "Could not inspect the destination: "+err.Error())
 		return
-	}
-	destination, err := storage.SafeJoinLayout(base, category, ref.Host, ref.Owner, ref.Name, flat, includeHost)
-	if err != nil {
-		redirectWith(w, r, "/", "", err.Error())
+	case info.Mode()&os.ModeSymlink != 0:
+		redirectWith(w, r, "/", "", "The destination is a symlink. RepoHerder will not replace it.")
 		return
-	}
-	if err := storage.CheckDestination(destination); err != nil {
-		redirectWith(w, r, "/", "", err.Error())
+	case !info.IsDir():
+		redirectWith(w, r, "/", "", "A file already exists at "+form.Destination+". Move or remove it first.")
+		return
+	default:
+		s.renderReplace(w, r, form)
 		return
 	}
 
-	for _, existing := range s.store.Repos() {
-		if strings.EqualFold(existing.URL, ref.URL) || existing.Path == destination {
-			redirectWith(w, r, "/", "", "That repository is already tracked.")
-			return
-		}
-	}
-
-	now := s.now().UTC()
-	repo := store.Repo{
-		ID:          newRepoID(),
-		URL:         ref.URL,
-		Host:        ref.Host,
-		Owner:       ref.Owner,
-		Name:        ref.Name,
-		IncludeHost: includeHost,
-		Category:    category,
-		Subdir:      subdir,
-		Flat:        flat,
-		Branch:      branch,
-		Root:        root.Path,
-		Path:        destination,
-		AddedAt:     now,
-		Status:      "queued",
-		NextCheckAt: now,
-	}
+	repo := s.repoFromForm(form)
 	if err := s.store.Add(repo); err != nil {
 		redirectWith(w, r, "/", "", err.Error())
 		return
 	}
 
 	go s.syncOne(repo.ID)
-	redirectWith(w, r, "/", fmt.Sprintf("Added %s/%s. Cloning in the background.", ref.Owner, ref.Name), "")
+	redirectWith(w, r, "/", fmt.Sprintf("Added %s/%s. Cloning in the background.", repo.Owner, repo.Name), "")
+}
+
+func (s *Server) renderReplace(w http.ResponseWriter, r *http.Request, form addForm) {
+	found, _ := sessionFromContext(r)
+	data := s.baseData(r, "Replace existing folder")
+	data.LoggedIn = true
+	data.CSRF = found.CSRF
+	data.ReplacePath = form.Destination
+	data.FormURL = form.URL
+	data.FormBranch = form.Branch
+	data.FormCategory = form.Category
+	data.FormRoot = form.Root.Path
+	data.FormSubdir = form.Subdir
+	data.FormFlat = form.Flat
+	data.FormIncludeHost = form.IncludeHost
+	data.FormCustom = form.Custom
+	s.render(w, "replace.html", http.StatusOK, data)
+}
+
+func (s *Server) handleReplaceRepo(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	form, problem := s.parseAddForm(r)
+	if problem != "" {
+		redirectWith(w, r, "/", "", problem)
+		return
+	}
+	if existing, ok := s.trackedRepo(form); ok {
+		redirectWith(w, r, "/#repo-"+existing.ID, "",
+			fmt.Sprintf("%s/%s is already tracked.", existing.Owner, existing.Name))
+		return
+	}
+
+	info, err := os.Lstat(form.Destination)
+	if err != nil {
+		redirectWith(w, r, "/", "", "That folder no longer exists. Try adding the repository again.")
+		return
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		redirectWith(w, r, "/", "", "That path is not a directory. RepoHerder will not replace it.")
+		return
+	}
+
+	backup := form.Destination + ".replaced-" + s.now().UTC().Format("20060102-150405")
+	if _, err := os.Lstat(backup); err == nil {
+		backup += "-" + randomToken()[:8]
+	}
+	if err := os.Rename(form.Destination, backup); err != nil {
+		redirectWith(w, r, "/", "", "Could not move the existing folder aside: "+err.Error())
+		return
+	}
+
+	repo := s.repoFromForm(form)
+	repo.ReplaceBackup = backup
+	if err := s.store.Add(repo); err != nil {
+		_ = os.Rename(backup, form.Destination)
+		redirectWith(w, r, "/", "", err.Error())
+		return
+	}
+
+	go s.syncOne(repo.ID)
+	redirectWith(w, r, "/#repo-"+repo.ID, "",
+		fmt.Sprintf("Replacing %s/%s. The old folder is kept until the clone succeeds.", repo.Owner, repo.Name))
 }
 
 func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {

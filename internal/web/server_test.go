@@ -923,7 +923,7 @@ func TestDashboardShowsCategorySuggestionsAndBadge(t *testing.T) {
 	}
 }
 
-func TestAddRepoRejectsExistingDestination(t *testing.T) {
+func TestAddRepoOffersReplaceForExistingDestination(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)
 
@@ -931,16 +931,53 @@ func TestAddRepoRejectsExistingDestination(t *testing.T) {
 	if err := os.MkdirAll(destination, 0755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(destination, "keep.txt"), []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
 
 	_, body := env.get(t, "/")
 	csrf := extractCSRF(t, body)
-	env.post(t, "/repos", url.Values{
+	status, body := env.post(t, "/repos", url.Values{
 		"url":  {"https://github.com/owner/repo"},
 		"root": {env.cfg.Roots[0].Path},
 		"csrf": {csrf},
 	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos = %d, want replace confirmation 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "A folder already exists") {
+		t.Fatalf("replace confirmation is missing; body:\n%s", body)
+	}
+	if !strings.Contains(body, "cannot be undone!") {
+		t.Fatalf("destructive warning is missing; body:\n%s", body)
+	}
 	if len(env.store.Repos()) != 0 {
-		t.Fatal("repository was added over an existing directory")
+		t.Fatal("repository was added before the replace confirmation")
+	}
+
+	csrf = extractCSRF(t, body)
+	status, body = env.post(t, "/repos/replace", url.Values{
+		"url":  {"https://github.com/owner/repo"},
+		"root": {env.cfg.Roots[0].Path},
+		"csrf": {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos/replace = %d, want dashboard 200; body:\n%s", status, body)
+	}
+
+	repos := env.store.Repos()
+	if len(repos) != 1 {
+		t.Fatalf("repos = %d, want 1", len(repos))
+	}
+	repo := repos[0]
+	if !strings.HasPrefix(repo.ReplaceBackup, destination+".replaced-") {
+		t.Fatalf("replace backup = %q", repo.ReplaceBackup)
+	}
+	if _, err := os.Stat(destination); !os.IsNotExist(err) {
+		t.Fatalf("destination still exists after the replace started: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(repo.ReplaceBackup, "keep.txt")); err != nil {
+		t.Fatalf("old folder was not kept in the backup: %v", err)
 	}
 }
 

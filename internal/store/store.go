@@ -54,6 +54,10 @@ type Repo struct {
 	Failures      int       `json:"failures"`
 	NextCheckAt   time.Time `json:"next_check_at"`
 	Paused        bool      `json:"paused"`
+
+	// ReplaceBackup is the folder moved aside while a replacement clone runs.
+	// It is cleared after the clone succeeds or the old folder is restored.
+	ReplaceBackup string `json:"replace_backup,omitempty"`
 }
 
 // Store serializes access to the state file.

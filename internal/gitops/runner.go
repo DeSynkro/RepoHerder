@@ -29,6 +29,10 @@ type Credential struct {
 
 var branchPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 
+// ErrBranchMissing reports a named branch that the remote does not have. It is
+// distinct from a network failure so callers can report the right status.
+var ErrBranchMissing = errors.New("branch does not exist on the remote")
+
 // Runner executes git for one application. It is safe for concurrent use
 // because it holds no mutable per-command state.
 type Runner struct {
@@ -94,7 +98,7 @@ func (r *Runner) RemoteHead(ctx context.Context, url, branch string) (string, er
 	}
 	fields := strings.Fields(output)
 	if len(fields) == 0 {
-		return "", fmt.Errorf("branch %q does not exist on the remote", branch)
+		return "", fmt.Errorf("branch %q: %w", branch, ErrBranchMissing)
 	}
 	return fields[0], nil
 }
