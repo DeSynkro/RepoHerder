@@ -48,24 +48,24 @@ def banner() -> str:
       <stop offset="0.55" stop-color="#122640"/>
       <stop offset="1" stop-color="#0b1422"/>
     </linearGradient>
-    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#4a9eea" stop-opacity="0.24"/>
-      <stop offset="1" stop-color="#4a9eea" stop-opacity="0"/>
-    </radialGradient>
     <linearGradient id="word" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="{CREAM}"/>
       <stop offset="1" stop-color="#e9f1fb"/>
     </linearGradient>
+    <filter id="dogShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
   </defs>
   <rect width="1280" height="320" rx="28" fill="url(#bg)"/>
-  <circle cx="200" cy="168" r="200" fill="url(#halo)"/>
-  <svg x="40" y="34" width="300" height="251" viewBox="0 0 3880 3240" overflow="visible">
-    {DOG}
-  </svg>
-  <text x="400" y="150" fill="url(#word)" font-family="{FONT}" font-size="78" font-weight="700" letter-spacing="-2.6">Repo<tspan fill="{LIGHT_BLUE}">Herder</tspan></text>
-  <text x="404" y="200" fill="{LIGHT_MUTED}" font-family="{FONT}" font-size="25" font-weight="500" letter-spacing="0.2">Automated Local Repository Sync</text>
-  <rect x="404" y="222" width="56" height="3" rx="1.5" fill="#e3a33b"/>
-  <text x="1240" y="280" text-anchor="end" fill="#6f8fb5" font-family="{MONO}" font-size="13" letter-spacing="1.5">LOCAL REPOS  ·  ALWAYS CURRENT</text>
+  <g filter="url(#dogShadow)">
+    <svg x="40" y="34" width="300" height="251" viewBox="0 0 3880 3240" overflow="visible">
+      {DOG}
+    </svg>
+  </g>
+  <text x="430" y="165" fill="url(#word)" font-family="{FONT}" font-size="120" font-weight="700" letter-spacing="-4.2">Repo<tspan fill="{LIGHT_BLUE}">Herder</tspan></text>
+  <text x="434" y="222" fill="{LIGHT_MUTED}" font-family="{FONT}" font-size="33" font-weight="500" letter-spacing="0.2">Automated Local Repository Sync</text>
+  <rect x="434" y="246" width="68" height="3" rx="1.5" fill="#e3a33b"/>
+  <text x="1240" y="285" text-anchor="end" fill="#6f8fb5" font-family="{MONO}" font-size="13" letter-spacing="1.5">LOCAL REPOS  ·  ALWAYS CURRENT</text>
 </svg>
 """
 
