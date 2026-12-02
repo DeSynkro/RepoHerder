@@ -1,0 +1,181 @@
+// Package config loads RepoHerder settings from environment variables. It has
+// no side effects, which keeps it easy to test and keeps directory creation in
+// the application entry point.
+package config
+
+import (
+	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Root is one directory the container is allowed to clone into.
+type Root struct {
+	Path string
+}
+
+// Config is the complete runtime configuration.
+type Config struct {
+	DataDir       string
+	Addr          string
+	Roots         []Root
+	CheckInterval time.Duration
+	GitTimeout    time.Duration
+	MaxConcurrent int
+	GitHubToken   string
+	AllowedHosts  []string
+	SecureCookies bool
+}
+
+// Load reads configuration through getenv. Passing os.Getenv in production and
+// a map-backed function in tests keeps the loader pure.
+func Load(getenv func(string) string) (Config, error) {
+	dataDir, err := filepath.Abs(defaultString(getenv("REPOHERDER_DATA"), "data"))
+	if err != nil {
+		return Config{}, fmt.Errorf("resolve data directory: %w", err)
+	}
+
+	checkInterval, err := durationValue(getenv, "REPOHERDER_CHECK_INTERVAL", 15*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+	if checkInterval < time.Minute {
+		return Config{}, fmt.Errorf("REPOHERDER_CHECK_INTERVAL must be at least 1m")
+	}
+
+	gitTimeout, err := durationValue(getenv, "REPOHERDER_GIT_TIMEOUT", 5*time.Minute)
+	if err != nil {
+		return Config{}, err
+	}
+	if gitTimeout <= 0 {
+		return Config{}, fmt.Errorf("REPOHERDER_GIT_TIMEOUT must be positive")
+	}
+
+	maxConcurrent, err := intValue(getenv, "REPOHERDER_MAX_CONCURRENT", 3)
+	if err != nil {
+		return Config{}, err
+	}
+	if maxConcurrent <= 0 {
+		return Config{}, fmt.Errorf("REPOHERDER_MAX_CONCURRENT must be positive")
+	}
+
+	rawHosts := getenv("REPOHERDER_ALLOWED_HOSTS")
+	allowedHosts := splitList(rawHosts)
+	if len(allowedHosts) == 0 {
+		if strings.TrimSpace(rawHosts) != "" {
+			return Config{}, fmt.Errorf("REPOHERDER_ALLOWED_HOSTS does not contain a host")
+		}
+		allowedHosts = []string{"github.com", "www.github.com"}
+	}
+
+	roots, err := loadRoots(getenv("REPOHERDER_ROOTS"), dataDir)
+	if err != nil {
+		return Config{}, err
+	}
+
+	secureCookies := false
+	if raw := strings.TrimSpace(getenv("REPOHERDER_SECURE_COOKIES")); raw != "" {
+		secureCookies, err = strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("REPOHERDER_SECURE_COOKIES must be true or false")
+		}
+	}
+
+	return Config{
+		DataDir:       dataDir,
+		Addr:          defaultString(getenv("REPOHERDER_ADDR"), ":8080"),
+		Roots:         roots,
+		CheckInterval: checkInterval,
+		GitTimeout:    gitTimeout,
+		MaxConcurrent: maxConcurrent,
+		GitHubToken:   getenv("REPOHERDER_GITHUB_TOKEN"),
+		AllowedHosts:  allowedHosts,
+		SecureCookies: secureCookies,
+	}, nil
+}
+
+// DefaultRoot is the root selected when the operator does not choose one.
+func (c Config) DefaultRoot() Root {
+	if len(c.Roots) == 0 {
+		return Root{}
+	}
+	return c.Roots[0]
+}
+
+func loadRoots(raw, dataDir string) ([]Root, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return []Root{{Path: filepath.Join(dataDir, "repos")}}, nil
+	}
+
+	seen := make(map[string]bool)
+	var roots []Root
+	for _, item := range strings.Split(raw, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		absolute, err := filepath.Abs(item)
+		if err != nil {
+			return nil, fmt.Errorf("resolve storage root %q: %w", item, err)
+		}
+		absolute = filepath.Clean(absolute)
+		if seen[absolute] {
+			continue
+		}
+		seen[absolute] = true
+		roots = append(roots, Root{Path: absolute})
+	}
+	if len(roots) == 0 {
+		return nil, fmt.Errorf("REPOHERDER_ROOTS does not contain a storage root")
+	}
+	return roots, nil
+}
+
+func durationValue(getenv func(string) string, key string, fallback time.Duration) (time.Duration, error) {
+	raw := strings.TrimSpace(getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := time.ParseDuration(raw)
+	if err != nil {
+		return 0, fmt.Errorf("%s must be a duration such as 15m: %w", key, err)
+	}
+	return value, nil
+}
+
+func intValue(getenv func(string) string, key string, fallback int) (int, error) {
+	raw := strings.TrimSpace(getenv(key))
+	if raw == "" {
+		return fallback, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, fmt.Errorf("%s must be a whole number", key)
+	}
+	return value, nil
+}
+
+func splitList(raw string) []string {
+	seen := make(map[string]bool)
+	var values []string
+	for _, item := range strings.Split(raw, ",") {
+		item = strings.ToLower(strings.TrimSpace(item))
+		if item == "" || seen[item] {
+			continue
+		}
+		seen[item] = true
+		values = append(values, item)
+	}
+	return values
+}
+
+func defaultString(value, fallback string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return fallback
+	}
+	return value
+}
