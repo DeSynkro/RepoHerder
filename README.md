@@ -222,6 +222,39 @@ merge.
 
 Read [docs/security.md](docs/security.md) before exposing the UI beyond your LAN.
 
+### Please don't port-forward it
+
+RepoHerder is meant for your LAN or a private VPN. The plain HTTP port should
+not be forwarded from your router.
+
+Login, Argon2id hashing, CSRF protection and rate limiting are all in place, but
+this is still a single-admin app with no two-factor authentication and no audit
+log, and it expects a reverse proxy to terminate TLS. Putting it directly on the
+internet turns a small home tool into an unnecessary risk.
+
+If you need access from outside your network, a VPN such as Tailscale or
+WireGuard is the simplest safe answer. If you really must expose it publicly,
+serve it over HTTPS through a reverse proxy, set
+`REPOHERDER_SECURE_COOKIES=true`, use a long unique password, and restrict it to
+trusted addresses with a firewall.
+
+## Planned work
+
+These are known gaps rather than promises. The full list lives in
+[docs/TODO.md](docs/TODO.md).
+
+- **Repository management** — rename or move categories, change the flat layout
+  or subfolder of an existing checkout, repair diverged repositories, and import
+  an existing local clone.
+- **More Git hosts** — GitLab, Codeberg/Forgejo and self-hosted Git, including
+  nested groups, per-host credentials, and SSRF protection for private or LAN
+  targets.
+- **Scheduler polish** — backoff that respects intervals over one hour, cleanup
+  of orphaned `*.partial-*` directories after a crash, log rotation while
+  running, and periodic cleanup of expired sessions.
+- **Documentation** — a dashboard screenshot and a short demo clip for this
+  README.
+
 ## Tech stack
 
 | Part | Technology |
