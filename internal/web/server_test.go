@@ -169,10 +169,15 @@ func (e *testEnv) setupAndLogin(t *testing.T) {
 
 func (e *testEnv) addRepo(t *testing.T, category string) store.Repo {
 	t.Helper()
+	return e.addRepoURL(t, "https://github.com/owner/repo", category)
+}
+
+func (e *testEnv) addRepoURL(t *testing.T, repoURL, category string) store.Repo {
+	t.Helper()
 	_, body := e.get(t, "/")
 	csrf := extractCSRF(t, body)
 	status, body := e.post(t, "/repos", url.Values{
-		"url":      {"https://github.com/owner/repo"},
+		"url":      {repoURL},
 		"root":     {e.cfg.Roots[0].Path},
 		"category": {category},
 		"csrf":     {csrf},
@@ -181,10 +186,13 @@ func (e *testEnv) addRepo(t *testing.T, category string) store.Repo {
 		t.Fatalf("POST /repos = %d, want 200; body:\n%s", status, body)
 	}
 	repos := e.store.Repos()
-	if len(repos) != 1 {
-		t.Fatalf("repos = %d, want 1", len(repos))
+	for _, repo := range repos {
+		if repo.URL == repoURL {
+			return repo
+		}
 	}
-	return repos[0]
+	t.Fatalf("repository %s was not added", repoURL)
+	return store.Repo{}
 }
 
 func TestFirstRunRedirectsToSetup(t *testing.T) {
@@ -695,6 +703,148 @@ func TestRepoFragmentSavesPreferences(t *testing.T) {
 	}
 	if !strings.Contains(body, `value="name" selected`) {
 		t.Fatal("API query did not save the name sort")
+	}
+}
+
+func TestDashboardSearch(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	env.addRepoURL(t, "https://github.com/alpha/needle", "Tools")
+	env.addRepoURL(t, "https://github.com/beta/other", "Media")
+
+	status, body := env.get(t, "/?q=needle")
+	if status != http.StatusOK {
+		t.Fatalf("GET search = %d, want 200", status)
+	}
+	if !strings.Contains(body, "alpha/needle") {
+		t.Fatal("matching repository is missing from search results")
+	}
+	if strings.Contains(body, "beta/other") {
+		t.Fatal("non-matching repository appears in search results")
+	}
+
+	_, body = env.get(t, "/?q=does-not-exist")
+	if !strings.Contains(body, "No repositories match") {
+		t.Fatal("empty search state is missing")
+	}
+
+	response, err := env.client.Get(env.server.URL + "/api/repos?q=needle")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var payload struct {
+		HTML string `json:"html"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(payload.HTML, "alpha/needle") || strings.Contains(payload.HTML, "beta/other") {
+		t.Fatalf("fragment search results are wrong:\n%s", payload.HTML)
+	}
+}
+
+func TestPasswordPageAndChange(t *testing.T) {
+	const oldPassword = "correct horse battery staple"
+	const newPassword = "a different long password"
+
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	status, body := env.get(t, "/password")
+	if status != http.StatusOK {
+		t.Fatalf("GET /password = %d, want 200", status)
+	}
+	if !strings.Contains(body, "Change password") {
+		t.Fatal("password page is missing its form")
+	}
+	csrf := extractCSRF(t, body)
+
+	status, body = env.post(t, "/password", url.Values{
+		"csrf":    {csrf},
+		"current": {oldPassword},
+		"new":     {newPassword},
+		"confirm": {newPassword},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /password = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "Password changed") {
+		t.Fatal("password change confirmation is missing")
+	}
+	if !web.VerifyPassword(env.store.AdminHash(), newPassword) {
+		t.Fatal("new password was not stored")
+	}
+
+	// A separate browser can no longer use the old password and can use the new one.
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := &http.Client{Jar: jar}
+	response, err := other.Get(env.server.URL + "/login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loginBody, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	csrf = extractCSRF(t, string(loginBody))
+
+	response, err = other.PostForm(env.server.URL+"/login", url.Values{
+		"csrf":     {csrf},
+		"password": {oldPassword},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("old password login = %d, want 401", response.StatusCode)
+	}
+
+	response, err = other.Get(env.server.URL + "/login")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loginBody, _ = io.ReadAll(response.Body)
+	response.Body.Close()
+	csrf = extractCSRF(t, string(loginBody))
+
+	response, err = other.PostForm(env.server.URL+"/login", url.Values{
+		"csrf":     {csrf},
+		"password": {newPassword},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("new password login = %d, want 200", response.StatusCode)
+	}
+}
+
+func TestChangePasswordRejectsWrongCurrent(t *testing.T) {
+	const oldPassword = "correct horse battery staple"
+
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/password")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/password", url.Values{
+		"csrf":    {csrf},
+		"current": {"wrong password"},
+		"new":     {"another long password"},
+		"confirm": {"another long password"},
+	})
+	if status != http.StatusUnauthorized {
+		t.Fatalf("POST /password = %d, want 401", status)
+	}
+	if !strings.Contains(body, "Current password is incorrect") {
+		t.Fatal("wrong-password error is missing")
+	}
+	if !web.VerifyPassword(env.store.AdminHash(), oldPassword) {
+		t.Fatal("old password no longer works")
 	}
 }
 

@@ -63,6 +63,20 @@ func TestSessionStoreDeleteAndCleanup(t *testing.T) {
 	}
 }
 
+func TestSessionStoreClear(t *testing.T) {
+	store := newSessionStore()
+	first := store.Create(time.Hour)
+	second := store.Create(time.Hour)
+	store.Clear()
+
+	if _, ok := store.Get(first.Token); ok {
+		t.Fatal("first session survived Clear")
+	}
+	if _, ok := store.Get(second.Token); ok {
+		t.Fatal("second session survived Clear")
+	}
+}
+
 func TestSessionTokensAreUnique(t *testing.T) {
 	store := newSessionStore()
 	seen := make(map[string]bool)

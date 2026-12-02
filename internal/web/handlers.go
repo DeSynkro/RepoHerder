@@ -176,18 +176,108 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	sortMode, view := s.repoPrefs(r)
 	s.saveRepoPrefs(w, r)
 
-	repos := s.store.Repos()
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	allRepos := s.store.Repos()
+	repos := filterRepos(allRepos, query)
 	sortRepos(repos, sortMode)
 
 	data := s.baseData(r, "Repositories")
 	data.LoggedIn = true
 	data.CSRF = found.CSRF
-	data.Categories = categoryNames(repos)
+	data.Categories = categoryNames(allRepos)
 	data.Repos = repos
 	data.Sort = sortMode
 	data.View = view
 	data.Compact = view == viewCompact
+	data.Query = query
 	s.render(w, "index.html", http.StatusOK, data)
+}
+
+func (s *Server) handlePasswordGet(w http.ResponseWriter, r *http.Request) {
+	found, ok := sessionFromContext(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+
+	data := s.baseData(r, "Change password")
+	data.LoggedIn = true
+	data.CSRF = found.CSRF
+	s.render(w, "password.html", http.StatusOK, data)
+}
+
+func (s *Server) handlePasswordPost(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	current := r.FormValue("current")
+	next := r.FormValue("new")
+	confirm := r.FormValue("confirm")
+
+	key := "password:" + clientIP(r)
+	if !s.limiter.Allowed(key) {
+		s.renderPasswordError(w, r, "Too many attempts. Try again in 15 minutes.", http.StatusTooManyRequests)
+		return
+	}
+
+	if len(next) < 12 {
+		s.renderPasswordError(w, r, "New password must be at least 12 characters.", http.StatusOK)
+		return
+	}
+	if next != confirm {
+		s.renderPasswordError(w, r, "The new passwords do not match.", http.StatusOK)
+		return
+	}
+	if !s.verifyPassword(s.store.AdminHash(), current) {
+		s.limiter.Fail(key)
+		s.renderPasswordError(w, r, "Current password is incorrect.", http.StatusUnauthorized)
+		return
+	}
+	if next == current {
+		s.renderPasswordError(w, r, "New password must be different from the current password.", http.StatusOK)
+		return
+	}
+	s.limiter.Reset(key)
+
+	hash, err := s.hashPassword(next)
+	if err != nil {
+		s.logger.Error("hash new password", "error", err)
+		s.renderPasswordError(w, r, "Could not store the new password. Check the server log.", http.StatusInternalServerError)
+		return
+	}
+	if err := s.store.SetAdminHash(hash); err != nil {
+		s.logger.Error("store new password", "error", err)
+		s.renderPasswordError(w, r, "Could not save the new password. Check the server log.", http.StatusInternalServerError)
+		return
+	}
+
+	// Rotate every session after a credential change. The current browser gets
+	// a fresh cookie so the user does not have to log in again.
+	s.sessions.Clear()
+	created := s.sessions.Create(sessionTTL)
+	s.setSessionCookie(w, created.Token)
+	redirectWith(w, r, "/", "Password changed. Other sessions were signed out.", "")
+}
+
+func (s *Server) renderPasswordError(w http.ResponseWriter, r *http.Request, message string, status int) {
+	found, ok := sessionFromContext(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	data := s.baseData(r, "Change password")
+	data.LoggedIn = true
+	data.CSRF = found.CSRF
+	data.Error = message
+	s.render(w, "password.html", status, data)
 }
 
 func (s *Server) handleHelp(w http.ResponseWriter, r *http.Request) {
@@ -212,17 +302,21 @@ func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
 
 	sortMode, view := s.repoPrefs(r)
 	s.saveRepoPrefs(w, r)
-	repos := s.store.Repos()
+
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	allRepos := s.store.Repos()
+	repos := filterRepos(allRepos, query)
 	sortRepos(repos, sortMode)
 
 	data := s.baseData(r, "Repositories")
 	data.LoggedIn = true
 	data.CSRF = found.CSRF
-	data.Categories = categoryNames(repos)
+	data.Categories = categoryNames(allRepos)
 	data.Repos = repos
 	data.Sort = sortMode
 	data.View = view
 	data.Compact = view == viewCompact
+	data.Query = query
 
 	var fragment bytes.Buffer
 	if err := s.pages["index.html"].ExecuteTemplate(&fragment, "repoList", data); err != nil {

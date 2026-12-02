@@ -40,8 +40,13 @@
 </ul>
 {{else}}
 <div class="empty">
+  {{if .Query}}
+  <p>No repositories match “{{.Query}}”.</p>
+  <p>Try a different owner, repository name or category.</p>
+  {{else}}
   <p>No repositories yet.</p>
   <p>Paste a GitHub link above to get started.</p>
+  {{end}}
 </div>
 {{end}}
 {{end}}

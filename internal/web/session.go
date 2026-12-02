@@ -72,6 +72,13 @@ func (s *sessionStore) Delete(token string) {
 	s.mu.Unlock()
 }
 
+// Clear signs out every session. Used after a password change.
+func (s *sessionStore) Clear() {
+	s.mu.Lock()
+	s.sessions = make(map[string]session)
+	s.mu.Unlock()
+}
+
 func (s *sessionStore) Cleanup() {
 	now := s.now()
 	s.mu.Lock()

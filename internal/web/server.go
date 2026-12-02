@@ -79,6 +79,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /login", s.handleLoginPost)
 	mux.HandleFunc("POST /logout", s.requireAuth(s.handleLogout))
 	mux.HandleFunc("GET /help", s.requireAuth(s.handleHelp))
+	mux.HandleFunc("GET /password", s.requireAuth(s.handlePasswordGet))
+	mux.HandleFunc("POST /password", s.requireAuth(s.handlePasswordPost))
 	mux.HandleFunc("GET /api/repos", s.handleRepoFragment)
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("POST /repos", s.requireAuth(s.handleAddRepo))
@@ -125,7 +127,7 @@ func parseTemplates() map[string]*template.Template {
 	}
 
 	pages := make(map[string]*template.Template)
-	for _, page := range []string{"index.html", "login.html", "setup.html", "delete.html", "help.html"} {
+	for _, page := range []string{"index.html", "login.html", "setup.html", "delete.html", "help.html", "password.html"} {
 		tmpl := template.New("layout").Funcs(functions)
 		tmpl = template.Must(tmpl.ParseFS(
 			assets,

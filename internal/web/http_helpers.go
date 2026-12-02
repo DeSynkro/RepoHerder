@@ -34,6 +34,7 @@ type pageData struct {
 	Sort        string
 	View        string
 	Compact     bool
+	Query       string
 	Notice      string
 	Error       string
 	Version     string

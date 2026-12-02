@@ -67,6 +67,8 @@ history is left untouched and marked for manual resolution.
 - Sort and view preferences use separate `HttpOnly`, `SameSite=Lax` cookies and
   contain no sensitive data.
 - Login is limited to five failed attempts per client IP per 15 minutes.
+- Changing the password requires the current password, rotates every session,
+  and issues a fresh session cookie to the current browser.
 - Authenticated forms use a per-session CSRF token. Login and setup use a
   double-submit CSRF cookie.
 - POST requests with an `Origin` or `Referer` header must match the request

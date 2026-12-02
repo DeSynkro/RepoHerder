@@ -1,6 +1,6 @@
 // RepoHerder's only JavaScript. It refreshes the repository list in place and
-// applies sort/view changes without reloading the page. Every control still
-// works with JavaScript disabled.
+// applies sort/search/view changes without reloading the page. Every control
+// still works with JavaScript disabled.
 (() => {
   const list = document.getElementById("repo-list");
   const count = document.getElementById("repo-count");
@@ -10,25 +10,36 @@
 
   const sortForm = document.querySelector(".sort-form");
   const sortSelect = document.getElementById("sort");
+  const searchInput = document.getElementById("repo-search");
   const refreshLink = document.getElementById("refresh-repos");
   const viewLinks = Array.from(document.querySelectorAll(".view-toggle a"));
 
   let timer = null;
+  let searchTimer = null;
   let requestID = 0;
   let lastHTML = list.innerHTML;
   let currentSort = list.dataset.sort || "category";
   let currentView = list.dataset.view || "comfortable";
+  let currentQuery = list.dataset.query || "";
 
-  function updateURL(sort, view) {
+  function updateURL(sort, view, query) {
     const url = new URL(window.location.href);
     url.searchParams.set("sort", sort);
     url.searchParams.set("view", view);
+    if (query) {
+      url.searchParams.set("q", query);
+    } else {
+      url.searchParams.delete("q");
+    }
     window.history.replaceState(null, "", url.pathname + url.search);
   }
 
-  function updateControls(sort, view) {
+  function updateControls(sort, view, query) {
     if (sortSelect) {
       sortSelect.value = sort;
+    }
+    if (searchInput) {
+      searchInput.value = query;
     }
     for (const link of viewLinks) {
       const active = link.dataset.view === view;
@@ -36,13 +47,19 @@
       const url = new URL(link.href, window.location.origin);
       url.searchParams.set("sort", sort);
       url.searchParams.set("view", link.dataset.view);
+      if (query) {
+        url.searchParams.set("q", query);
+      } else {
+        url.searchParams.delete("q");
+      }
       link.href = url.pathname + url.search;
     }
     list.dataset.sort = sort;
     list.dataset.view = view;
+    list.dataset.query = query;
   }
 
-  async function load(sort, view, updateControlsAndURL) {
+  async function load(sort, view, query, updateControlsAndURL) {
     if (document.hidden) {
       return;
     }
@@ -52,6 +69,9 @@
       const url = new URL("/api/repos", window.location.origin);
       url.searchParams.set("sort", sort);
       url.searchParams.set("view", view);
+      if (query) {
+        url.searchParams.set("q", query);
+      }
 
       const response = await fetch(url, {
         headers: { Accept: "application/json" },
@@ -73,14 +93,15 @@
 
       currentSort = sort;
       currentView = view;
+      currentQuery = query;
       count.textContent = data.count;
       if (data.html !== lastHTML) {
         list.innerHTML = data.html;
         lastHTML = data.html;
       }
       if (updateControlsAndURL) {
-        updateControls(sort, view);
-        updateURL(sort, view);
+        updateControls(sort, view, query);
+        updateURL(sort, view, query);
       }
     } catch (_) {
       // A temporary network error is not worth interrupting the page.
@@ -89,7 +110,12 @@
 
   function start() {
     if (!timer) {
-      timer = window.setInterval(() => load(currentSort, currentView, false), 5000);
+      timer = window.setInterval(() => {
+        if (searchInput && document.activeElement === searchInput) {
+          return;
+        }
+        load(currentSort, currentView, currentQuery, false);
+      }, 5000);
     }
   }
 
@@ -104,14 +130,25 @@
     sortForm.addEventListener("submit", (event) => {
       event.preventDefault();
       const sort = sortSelect ? sortSelect.value : currentSort;
-      load(sort, currentView, true);
+      const query = searchInput ? searchInput.value : currentQuery;
+      load(sort, currentView, query, true);
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      window.clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(() => {
+        load(currentSort, currentView, searchInput.value, true);
+      }, 300);
     });
   }
 
   if (refreshLink) {
     refreshLink.addEventListener("click", (event) => {
       event.preventDefault();
-      load(currentSort, currentView, false);
+      const query = searchInput ? searchInput.value : currentQuery;
+      load(currentSort, currentView, query, true);
     });
   }
 
@@ -119,7 +156,8 @@
     link.addEventListener("click", (event) => {
       event.preventDefault();
       const sort = sortSelect ? sortSelect.value : currentSort;
-      load(sort, link.dataset.view, true);
+      const query = searchInput ? searchInput.value : currentQuery;
+      load(sort, link.dataset.view, query, true);
     });
   }
 
@@ -127,7 +165,7 @@
     if (document.hidden) {
       stop();
     } else {
-      load(currentSort, currentView, false);
+      load(currentSort, currentView, currentQuery, false);
       start();
     }
   });

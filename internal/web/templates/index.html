@@ -65,14 +65,15 @@
       </select>
       <input type="hidden" name="view" value="{{.View}}">
       <button class="button button-small" type="submit">Apply</button>
+      <input id="repo-search" class="search-input" name="q" type="search" value="{{.Query}}" placeholder="Search repositories" aria-label="Search repositories" autocomplete="off">
     </form>
 
     <div class="view-toggle" role="group" aria-label="Repository view">
-      <a class="button button-small {{if not .Compact}}button-primary{{end}}" data-view="comfortable" href="/?sort={{.Sort}}&view=comfortable">Comfortable</a>
-      <a class="button button-small {{if .Compact}}button-primary{{end}}" data-view="compact" href="/?sort={{.Sort}}&view=compact">Compact</a>
+      <a class="button button-small {{if not .Compact}}button-primary{{end}}" data-view="comfortable" href="/?sort={{.Sort}}&view=comfortable{{if .Query}}&q={{urlquery .Query}}{{end}}">Comfortable</a>
+      <a class="button button-small {{if .Compact}}button-primary{{end}}" data-view="compact" href="/?sort={{.Sort}}&view=compact{{if .Query}}&q={{urlquery .Query}}{{end}}">Compact</a>
     </div>
   </div>
 
-  <div id="repo-list" data-sort="{{.Sort}}" data-view="{{.View}}">{{template "repoList" .}}</div>
+  <div id="repo-list" data-sort="{{.Sort}}" data-view="{{.View}}" data-query="{{.Query}}">{{template "repoList" .}}</div>
 </section>
 {{end}}

@@ -78,9 +78,13 @@ case-insensitive, so typing `tools` reuses an existing `Tools` category.
 
 ### Sorting and compact view
 
-Use the **Sort** control to order by category, owner, repository name, status,
-last check or last update. **Compact** tightens the cards and hides the path.
-Both choices are remembered in the browser.
+Use the search box to match a category, owner, repository name, path or status.
+Use **Sort** to order by category, owner, repository name, status, last check or
+last update. **Compact** tightens the cards and hides the path. Sort and view
+choices are remembered in the browser.
+
+The **Password** link in the header changes the admin password and signs out
+every other session.
 
 Private repositories use the `GITHUB_TOKEN` value from `.env`. Public
 repositories do not need a token.
