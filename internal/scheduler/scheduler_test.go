@@ -362,6 +362,9 @@ func TestRecoverResetsInProgressStatus(t *testing.T) {
 	if got.NextCheckAt.After(time.Now()) {
 		t.Fatalf("next check was not reset: %v", got.NextCheckAt)
 	}
+	if !got.LastCommitAt.Equal(fake.localCommitAt) {
+		t.Fatalf("LastCommitAt = %v, want backfilled %v", got.LastCommitAt, fake.localCommitAt)
+	}
 }
 
 func TestRunOnceSkipsFutureRepository(t *testing.T) {

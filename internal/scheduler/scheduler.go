@@ -76,15 +76,35 @@ func New(st *store.Store, git Git, interval, timeout time.Duration, maxConcurren
 func (s *Scheduler) Recover() error {
 	now := time.Now().UTC()
 	for _, repo := range s.store.Repos() {
-		if repo.Status != "checking" && repo.Status != "cloning" {
-			continue
+		if repo.Status == "checking" || repo.Status == "cloning" {
+			if err := s.update(repo.ID, func(current *store.Repo) {
+				current.Status = "queued"
+				current.Message = ""
+				current.NextCheckAt = now
+			}); err != nil {
+				return err
+			}
 		}
-		if err := s.update(repo.ID, func(current *store.Repo) {
-			current.Status = "queued"
-			current.Message = ""
-			current.NextCheckAt = now
-		}); err != nil {
-			return err
+
+		// Older state files did not store the commit time. Read it from the
+		// existing checkout once so the dashboard has a value immediately
+		// after an upgrade.
+		if repo.LastCommitAt.IsZero() && s.git.IsWorkTree(repo.Path) {
+			head, commitAt, err := s.git.HeadInfo(context.Background(), repo.Path)
+			if err != nil {
+				s.logger.Warn("backfill commit time", "repo", repo.ID, "error", err)
+				continue
+			}
+			if err := s.update(repo.ID, func(current *store.Repo) {
+				if current.LastCommitAt.IsZero() {
+					current.LastCommitAt = commitAt
+				}
+				if current.LastCommit == "" {
+					current.LastCommit = head
+				}
+			}); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
