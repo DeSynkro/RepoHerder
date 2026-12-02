@@ -57,9 +57,9 @@ Your state stays in `./data` and your checkouts stay in `./repos`.
 
 The clone starts in the background. The dashboard shows the last check, current
 commit, category, local path and status. **Sync now** checks immediately;
-**Pause** stops the scheduled checks; **Download** saves the last synced commit
-as a ZIP; **Remove** forgets the repository. The confirmation page has an
-optional checkbox to delete the local checkout too.
+**Pause** stops the scheduled checks; the **Download** icon saves the last
+synced commit as a ZIP; **Remove** forgets the repository. The confirmation page
+has an optional checkbox to delete the local checkout too.
 
 ### Categories
 

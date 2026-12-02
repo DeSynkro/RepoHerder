@@ -644,6 +644,27 @@ input::placeholder {
   margin: 0;
 }
 
+.repo-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  margin-left: auto;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.repo-download:hover {
+  background: var(--surface-soft);
+  color: var(--accent);
+}
+
+.repo-download svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
 .empty {
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius);

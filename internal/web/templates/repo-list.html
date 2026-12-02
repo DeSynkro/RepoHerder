@@ -25,7 +25,6 @@
     {{if .Message}}<p class="repo-message">{{.Message}}</p>{{end}}
 
     <div class="repo-actions">
-      <a class="button button-small button-quiet" href="/repos/{{.ID}}/download" title="Download the last synced commit as a ZIP">Download</a>
       <form method="post" action="/repos/{{.ID}}/sync">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <button class="button button-small" type="submit">Sync now</button>
@@ -35,6 +34,11 @@
         <button class="button button-small button-quiet" type="submit">{{if .Paused}}Resume{{else}}Pause{{end}}</button>
       </form>
       <a class="button button-small button-danger-quiet" href="/repos/{{.ID}}/delete">Remove</a>
+      <a class="repo-download" href="/repos/{{.ID}}/download" title="Download ZIP" aria-label="Download ZIP">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
     </div>
   </li>
   {{end}}

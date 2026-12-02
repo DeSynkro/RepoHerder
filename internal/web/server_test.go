@@ -886,7 +886,10 @@ func TestDownloadButton(t *testing.T) {
 
 	_, body := env.get(t, "/")
 	if !strings.Contains(body, "/repos/"+repo.ID+"/download") {
-		t.Fatal("download button is missing")
+		t.Fatal("download link is missing")
+	}
+	if !strings.Contains(body, `class="repo-download"`) || !strings.Contains(body, `aria-label="Download ZIP"`) {
+		t.Fatal("download link is not an accessible icon")
 	}
 }
 
