@@ -136,6 +136,7 @@ operator deliberately mounted.
 
 `replace_backup` is present only while a replacement clone is running. It
 records the folder moved aside so a failed clone can be rolled back.
+`replace_keep` keeps that backup after a successful clone.
 
 Status values:
 
@@ -176,7 +177,7 @@ instead of silently starting empty.
 | Situation | Behaviour |
 | --- | --- |
 | Clone fails | Remove the partial clone and mark `error`. Retry with backoff. |
-| Folder already exists at the destination | Show a replace confirmation. Never overwrite without it. |
+| Folder already exists at the destination | Show a replace overlay. Never overwrite without it. |
 | Local changes | Fetch only; mark `dirty`. |
 | Local commits or force-push | Fast-forward fails; mark `diverged`. Keep the copy. |
 | Branch missing | Mark `error` with the branch name. |
@@ -241,9 +242,10 @@ instead of silently starting empty.
   commit timestamp, the last synced timestamp, and its local path. Absolute
   timestamps are rendered as `<time>` values and converted to the browser's
   local timezone.
-- Removing a repository keeps its files by default. The confirmation page has
+- Removing a repository keeps its files by default. The confirmation overlay has
   an explicit checkbox to delete the local checkout as well.
-- Login, first-run setup and delete confirmation are separate pages.
+- Login and first-run setup are separate pages. Replace and delete
+  confirmations are overlays on the dashboard.
 - The theme toggle stores light or dark in the browser; the system preference
   is the default until a choice is made.
 

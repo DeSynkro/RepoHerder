@@ -483,7 +483,7 @@ Adding validates the URL, root, branch, duplicates and destination, then stores 
 
 - [ ] **Step 8: Add templates and CSS**
 
-Server-rendered layout with a header, add form, repository list, empty state, login, setup and delete-confirmation pages. No inline scripts or styles. Status badges, last check, local path and action buttons. Light and dark themes via `prefers-color-scheme`.
+Server-rendered layout with a header, add form, repository list, empty state, login and setup pages, with replace and delete confirmations as overlays. No inline scripts or styles. Status badges, last check, local path and action buttons. Light and dark themes via `prefers-color-scheme`.
 
 - [ ] **Step 9: Implement `cmd/repoherder/main.go`**
 
@@ -581,7 +581,7 @@ Trimmed version of the Pipeweaver layout: banner, tagline, short description, qu
 
 Make targets `build`, `test`, `vet` and `run`, with local Go caches under
 `.cache/`. GPL-3.0-only license. `VERSION` started at `0.1.0`; the current release is
-`1.0.1`.
+`1.0.2`.
 
 - [ ] **Step 7: Run the final checks**
 

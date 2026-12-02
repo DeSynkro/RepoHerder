@@ -68,10 +68,12 @@ to safe path components; slashes, `..`, control characters and similar names
 are rejected. An existing destination is never overwritten without an explicit
 confirmation.
 
-Replacing a folder moves it to a sibling named `<destination>.replaced-<time>`
-before cloning. The old copy is deleted only after the clone succeeds; if the
-clone fails, it is moved back. The replace page warns that local changes,
-uploads and untracked files are deleted.
+Replacing a folder moves it to a sibling named `<destination>.bak` before
+cloning. If that name is taken, a timestamp is added. The backup is kept by
+default; unticking the box deletes it only after the clone succeeds. If the
+clone fails, the old folder is moved back either way. The overlay warns that
+local changes, uploads and untracked files are only kept when the backup is
+kept.
 
 The web UI never accepts a free-text host path. To add a location, set
 `REPOHERDER_HOST_PATH_1..5` in `.env`; Compose mounts those paths at

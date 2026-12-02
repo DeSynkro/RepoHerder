@@ -36,7 +36,7 @@ one page.
 - **Host allowlist over forge-specific code**: one HTTPS parser handles GitHub,
   GitLab, Codeberg and self-hosted servers, with nested groups where the host
   supports them.
-- **Remove keeps files by default**: the confirmation page offers an explicit
+- **Remove keeps files by default**: the confirmation overlay offers an explicit
   delete-checkout checkbox, with the path re-checked before deletion.
 - **Dirty and diverged repositories are never rewritten**: the app reports and
   waits for a person.

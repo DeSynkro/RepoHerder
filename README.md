@@ -82,9 +82,10 @@ of Compose, set `REPOHERDER_ADDR=:9000`.
 6. Submit the form.
 
 If a folder already exists at the destination, RepoHerder shows a confirmation
-page instead of overwriting it. **Replace folder and clone** moves the old
-folder aside, clones fresh, and deletes the old copy only after the clone
-succeeds. If the clone fails, the old folder is moved back.
+over the dashboard instead of overwriting it. The backup box is ticked by
+default and keeps the old folder as `<name>.bak`; untick it to delete the old
+copy after a successful clone. If the clone fails, the old folder is moved back
+either way.
 
 If the link points at another host, open **Hosts** in the sidebar and add it
 first. The dashboard error links back to that page.
@@ -95,7 +96,7 @@ Timestamps are displayed in your browser's local timezone. **Sync now** checks
 immediately;
 **Pause** stops the scheduled checks; **Sync all** checks every active
 repository at once; the **Download** icon saves the last synced commit as a
-ZIP; **Remove** forgets the repository. The confirmation page has an optional
+ZIP; **Remove** forgets the repository. The confirmation overlay has an optional
 checkbox to delete the local checkout too.
 
 ### Supported hosts
