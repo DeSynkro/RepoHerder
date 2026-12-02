@@ -34,6 +34,7 @@
       <a class="icon-button icon-danger" href="/repos/{{.ID}}/delete" title="Remove" aria-label="Remove">{{template "icon-trash"}}</a>
     </div>
 
+    {{if $.Compact}}
     <div class="repo-meta">
       <span class="repo-branch">{{if .Branch}}{{.Branch}}{{else}}default{{end}}</span>
       <div class="repo-times">
@@ -43,6 +44,15 @@
       </div>
       <span class="repo-path"><code>{{.Path}}</code></span>
     </div>
+    {{else}}
+    <div class="repo-meta repo-meta-comfortable">
+      <span class="repo-branch">{{if .Branch}}{{.Branch}}{{else}}default{{end}}</span>
+      <span>Last check: {{if .LastCheckedAt.IsZero}}never{{else}}{{timeAgo .LastCheckedAt}}{{end}}</span>
+      <span class="repo-time-sep">Last synced: {{if .LastUpdatedAt.IsZero}}never{{else}}<time datetime="{{isoTime .LastUpdatedAt}}">{{formatTime .LastUpdatedAt}}</time>{{end}}</span>
+      <span class="repo-commit">Last commit: {{if .LastCommit}}<code class="commit-value">{{shortCommit .LastCommit}}{{if not .LastCommitAt.IsZero}} · <time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}</code>{{else}}—{{end}}</span>
+      <span class="repo-path"><code>{{.Path}}</code></span>
+    </div>
+    {{end}}
 
     {{if .Message}}<p class="repo-message">{{.Message}}</p>{{end}}
   </li>

@@ -1087,7 +1087,7 @@ svg {
   align-items: start;
   border-bottom: 1px solid var(--line);
   display: grid;
-  gap: 16px;
+  gap: 4px 16px;
   grid-template-columns: minmax(0, 1fr) 132px auto;
   padding: 16px 20px;
   transition: background-color 140ms var(--ease);
@@ -1154,6 +1154,14 @@ svg {
   flex-wrap: wrap;
   gap: 4px 8px;
   min-width: 0;
+}
+
+.repo-meta-comfortable {
+  gap: 6px 10px;
+}
+
+.repo-meta-comfortable .repo-commit {
+  flex: 1 1 100%;
 }
 
 .repo-time-sep::before {
@@ -1224,15 +1232,21 @@ svg {
 }
 
 .repo-list-compact .repo-row {
+  gap: 2px 16px;
   padding: 10px 20px;
+}
+
+.repo-list-compact .repo-meta {
+  margin-top: 2px;
 }
 
 .repo-list-compact .repo-path {
   display: none;
 }
 
-.repo-list-compact .repo-meta {
-  margin-top: 2px;
+.repo-list-compact .repo-actions .icon-button {
+  height: 28px;
+  width: 28px;
 }
 
 /* Status */
