@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Runtime data lives under `data/` by default; no loose project files.
+- Runtime state lives under `data/` and checkouts under `repos/` by default; no loose project files.
 - One Docker Compose service; `docker compose up -d --build` must be the start command.
 - No JavaScript required for any function. No telemetry, analytics, CDNs or external fonts.
 - GitHub-only v1. HTTPS-only repository URLs. Full clone of one branch with history.
@@ -147,7 +147,7 @@ Expected: FAIL because the package does not exist.
 
 - [ ] **Step 11: Implement `internal/config`**
 
-Defaults: `REPOHERDER_DATA=data`, `REPOHERDER_ADDR=:8080`, `REPOHERDER_CHECK_INTERVAL=15m`, `REPOHERDER_GIT_TIMEOUT=5m`, `REPOHERDER_MAX_CONCURRENT=3`, `REPOHERDER_ALLOWED_HOSTS=github.com,www.github.com`. `REPOHERDER_ROOTS` defaults to `<data>/repos`; extra roots are comma-separated absolute or relative paths, resolved to absolute. The first root is the default. Reject intervals below one minute, non-positive timeouts and non-positive concurrency.
+Defaults: `REPOHERDER_DATA=data`, `REPOHERDER_ADDR=:8080`, `REPOHERDER_CHECK_INTERVAL=15m`, `REPOHERDER_GIT_TIMEOUT=5m`, `REPOHERDER_MAX_CONCURRENT=3`, `REPOHERDER_ALLOWED_HOSTS=github.com,www.github.com`. `REPOHERDER_ROOTS` defaults to `repos/` beside the data directory; extra roots are comma-separated absolute or relative paths, resolved to absolute. The first root is the default. Reject intervals below one minute, non-positive timeouts and non-positive concurrency.
 
 - [ ] **Step 12: Run the task tests and commit**
 
@@ -556,7 +556,7 @@ Multi-stage build with `golang:1.27-alpine`, `CGO_ENABLED=0`, `-trimpath -ldflag
 
 - [ ] **Step 2: Add Docker Compose**
 
-One service, `build: .`, port `${REPOHERDER_PORT:-8080}:8080`, `./data:/data`, commented `/projects` example, `PUID`/`PGID`, `cap_drop: ALL`, `no-new-privileges`, `read_only: true`, tmpfs `/tmp`, log rotation and the environment variables from the design.
+One service, `build: .`, port `${REPOHERDER_PORT:-8080}:8080`, `./data:/data`, `./repos:/repos`, commented `/projects` example, `PUID`/`PGID`, `cap_drop: ALL`, `no-new-privileges`, `read_only: true`, tmpfs `/tmp`, log rotation and the environment variables from the design.
 
 - [ ] **Step 3: Add the example environment file**
 

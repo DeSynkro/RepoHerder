@@ -27,7 +27,8 @@ docker compose up --build
 ```
 
 Open <http://localhost:8080> and create the admin password on the first-run
-screen. That is the only required setup step.
+screen. That is the only required setup step. New checkouts land in `./repos`
+by default.
 
 For a private repository token, a different port, or another clone directory,
 copy `.env.example` to `.env` and edit it first:
@@ -43,14 +44,14 @@ To stop it:
 docker compose down
 ```
 
-Your data stays in `./data`.
+Your state stays in `./data` and your checkouts stay in `./repos`.
 
 ## Adding a repository
 
 1. Open the **Add a repository** form.
 2. Paste a GitHub URL, for example `https://github.com/owner/repo`.
 3. Leave the branch empty to use the default branch, or type a branch name.
-4. Choose where the checkout should live.
+4. Choose where the checkout should live. The default `/repos` maps to `./repos`.
 5. Submit the form.
 
 The clone starts in the background. The dashboard shows the last check, current
@@ -63,16 +64,16 @@ repositories do not need a token.
 
 ## Where files live
 
-Everything is under the project's `data/` directory by default:
+By default, state and checkouts are split into two project folders:
 
 | Path | Contents |
 | --- | --- |
+| `repos/` | Default clone root, grouped as `owner/repo` |
 | `data/state.json` | Repository list, status and admin password hash |
-| `data/repos/` | Default clone root, grouped as `owner/repo` |
 | `data/logs/` | Application log |
 | `data/tmp/` | Temporary files used by git and the app |
 
-Back up the whole `data/` directory.
+Back up both `data/` and `repos/`.
 
 ## Using another directory
 
@@ -82,13 +83,14 @@ volume to `docker-compose.yml`:
 ```yaml
 volumes:
   - ./data:/data
+  - ./repos:/repos
   - /srv/projects:/projects
 ```
 
 Then add the path to `.env`:
 
 ```dotenv
-REPOHERDER_ROOTS=/data/repos,/projects
+REPOHERDER_ROOTS=/repos,/projects
 ```
 
 Restart with `docker compose up -d`, refresh the page, and `/projects` appears
@@ -99,11 +101,11 @@ write to the host directory. Set `PUID` and `PGID` in `.env` to match its owner.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PUID` / `PGID` | `1000` / `1000` | Owner of `./data` and cloned files; set these if your host user is not UID/GID 1000 |
+| `PUID` / `PGID` | `1000` / `1000` | Owner of `./data` and `./repos`; set these if your host user is not UID/GID 1000 |
 | `REPOHERDER_PORT` | `8080` | Host port for the web UI |
 | `GITHUB_TOKEN` | empty | Optional token for private repositories |
 | `REPOHERDER_CHECK_INTERVAL` | `15m` | How often repositories are checked |
-| `REPOHERDER_ROOTS` | `/data/repos` | Comma-separated clone roots |
+| `REPOHERDER_ROOTS` | `/repos` | Comma-separated clone roots |
 | `REPOHERDER_ALLOWED_HOSTS` | `github.com,www.github.com` | Accepted repository hosts |
 | `REPOHERDER_PUBLIC_URL` | empty | Browser-facing URL when a proxy or tunnel changes `Host` |
 | `REPOHERDER_SECURE_COOKIES` | `false` | Set `true` when serving over HTTPS |

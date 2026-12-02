@@ -15,7 +15,7 @@ services:
     environment:
       REPOHERDER_DATA: /data
       REPOHERDER_ADDR: ":8080"
-      REPOHERDER_ROOTS: "${REPOHERDER_ROOTS:-/data/repos}"
+      REPOHERDER_ROOTS: "${REPOHERDER_ROOTS:-/repos}"
       REPOHERDER_CHECK_INTERVAL: "${REPOHERDER_CHECK_INTERVAL:-15m}"
       REPOHERDER_GIT_TIMEOUT: "${REPOHERDER_GIT_TIMEOUT:-5m}"
       REPOHERDER_MAX_CONCURRENT: "${REPOHERDER_MAX_CONCURRENT:-3}"
@@ -28,6 +28,7 @@ services:
       TZ: "${TZ:-UTC}"
     volumes:
       - ./data:/data
+      - ./repos:/repos
       # Uncomment both this mount and REPOHERDER_ROOTS in .env to clone into
       # a directory outside the project:
       # - /srv/projects:/projects

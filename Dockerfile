@@ -30,7 +30,7 @@ ENV HOME=/data \
     REPOHERDER_DATA=/data \
     REPOHERDER_ADDR=:8080
 
-VOLUME ["/data"]
+VOLUME ["/data", "/repos"]
 EXPOSE 8080
 
 USER 10001:10001

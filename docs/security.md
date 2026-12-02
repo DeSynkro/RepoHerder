@@ -98,7 +98,8 @@ The UI has no JavaScript, no CDN assets, no inline styles and no external fonts.
 - no Docker socket
 - log rotation
 
-The data volume and any additional clone roots are the only writable paths.
+The data and repository volumes, plus any additional clone roots, are the only
+writable paths.
 
 ## Credentials
 
@@ -116,7 +117,8 @@ should clone. Public repositories do not need a token.
 - If exposing it through a reverse proxy, terminate TLS there and set
   `REPOHERDER_SECURE_COOKIES=true`.
 - Do not publish the port directly to the internet.
-- Keep `data/` backed up; it contains the admin hash and repository list.
+- Keep `data/` and `repos/` backed up; they hold the admin hash, repository
+  list and checkouts.
 - Keep the token in `.env` or your orchestrator's secret store, with restrictive
   file permissions.
 - Review new clone roots before adding them.

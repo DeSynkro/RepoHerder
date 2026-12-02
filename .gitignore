@@ -2,6 +2,10 @@
 /data/*
 !/data/.gitkeep
 
+# Default repository checkouts
+/repos/*
+!/repos/.gitkeep
+
 # Local build toolchain and caches
 /.cache/
 

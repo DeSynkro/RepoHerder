@@ -142,7 +142,9 @@ func (c Config) DefaultRoot() Root {
 func loadRoots(raw, dataDir string) ([]Root, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return []Root{{Path: filepath.Join(dataDir, "repos")}}, nil
+		// Keep checkouts beside the data directory instead of inside it. With
+		// the default ./data this puts them at ./repos in the project root.
+		return []Root{{Path: filepath.Join(filepath.Dir(dataDir), "repos")}}, nil
 	}
 
 	seen := make(map[string]bool)

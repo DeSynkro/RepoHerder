@@ -18,8 +18,8 @@ make run       # run against ./data
 ```
 
 `make` keeps the Go build and module caches under `.cache/` so nothing is
-written outside the project by the build itself. The runtime data also stays
-under `data/` unless `REPOHERDER_DATA` says otherwise.
+written outside the project by the build itself. Runtime state stays under
+`data/` and checkouts under `repos/` unless the environment says otherwise.
 
 If Go is not installed on the host, build the container instead:
 
@@ -39,7 +39,8 @@ internal/gitops/       Git commands through os/exec
 internal/scheduler/    Polling, fast-forward rules and backoff
 internal/web/          HTTP routes, auth, templates and CSS
 docs/                  Design, security and notes
-data/                  Runtime data (gitignored)
+data/                  Runtime state (gitignored)
+repos/                 Default repository checkouts (gitignored)
 ```
 
 ## Tests
@@ -90,13 +91,14 @@ Commit at logical milestones with past-tense messages:
 
 ## Reset local data
 
-`data/` is disposable during development. Move it aside rather than deleting a
-directory you might still need:
+`data/` and `repos/` are disposable during development. Move them aside rather
+than deleting a directory you might still need:
 
 ```sh
 mv data data.old
-mkdir data
-touch data/.gitkeep
+mv repos repos.old
+mkdir data repos
+touch data/.gitkeep repos/.gitkeep
 ```
 
-The container recreates the runtime files on the next start.
+The container recreates the runtime files and clone root on the next start.

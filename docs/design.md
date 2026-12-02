@@ -16,7 +16,7 @@ fast-forwards the local checkout when the remote moves.
 - Poll repositories cheaply with `git ls-remote`.
 - Update with a fast-forward only; never overwrite local changes.
 - Make the current state obvious: last check, last commit, path, error.
-- Keep all runtime data under `data/` by default.
+- Keep runtime state under `data/` and checkouts under `repos/` by default.
 - No telemetry, accounts, analytics or external assets.
 
 ## Non-goals
@@ -64,15 +64,16 @@ data/
   logs/
     repoherder.log
   tmp/              temporary files; cleaned on startup
-  repos/            default clone root
-    <owner>/
-      <repo>/
+repos/              default clone root
+  <owner>/
+    <repo>/
 ```
 
 `REPOHERDER_DATA` changes the data directory. `REPOHERDER_ROOTS` is a
-comma-separated list of clone roots. The first root is the default. The
-default root is created automatically. Extra roots must already exist and be
-mounted in the container.
+comma-separated list of clone roots. The first root is the default. Without an
+explicit list, it is `repos/` beside `data/`, which is `./repos` in the default
+project layout. The default root is created automatically. Extra roots must
+already exist and be mounted in the container.
 
 The web UI only offers roots from `REPOHERDER_ROOTS`. It never accepts a
 free-text host path. This keeps destination paths inside directories the
@@ -91,8 +92,8 @@ operator deliberately mounted.
       "owner": "owner",
       "name": "repo",
       "branch": "main",
-      "root": "/data/repos",
-      "path": "/data/repos/owner/repo",
+      "root": "/repos",
+      "path": "/repos/owner/repo",
       "added_at": "2026-12-02T10:00:00Z",
       "last_checked_at": "2026-12-02T10:15:00Z",
       "last_updated_at": "2026-12-02T10:15:02Z",

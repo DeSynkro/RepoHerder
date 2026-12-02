@@ -38,7 +38,7 @@ func TestLoadDefaults(t *testing.T) {
 	if len(cfg.Roots) != 1 {
 		t.Fatalf("Roots = %+v, want one default root", cfg.Roots)
 	}
-	wantRoot := filepath.Join(cfg.DataDir, "repos")
+	wantRoot := filepath.Join(filepath.Dir(cfg.DataDir), "repos")
 	if cfg.Roots[0].Path != wantRoot {
 		t.Fatalf("default root = %q, want %q", cfg.Roots[0].Path, wantRoot)
 	}
