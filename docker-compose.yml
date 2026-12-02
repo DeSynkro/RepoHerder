@@ -1,0 +1,50 @@
+name: repoherder
+
+services:
+  repoherder:
+    build:
+      context: .
+      args:
+        VERSION: "${REPOHERDER_VERSION:-0.1.0}"
+    image: "repoherder:${REPOHERDER_VERSION:-0.1.0}"
+    container_name: repoherder
+    restart: unless-stopped
+    ports:
+      - "${REPOHERDER_PORT:-8080}:8080"
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      REPOHERDER_DATA: /data
+      REPOHERDER_ADDR: ":8080"
+      REPOHERDER_ROOTS: "${REPOHERDER_ROOTS:-/data/repos}"
+      REPOHERDER_CHECK_INTERVAL: "${REPOHERDER_CHECK_INTERVAL:-15m}"
+      REPOHERDER_GIT_TIMEOUT: "${REPOHERDER_GIT_TIMEOUT:-5m}"
+      REPOHERDER_MAX_CONCURRENT: "${REPOHERDER_MAX_CONCURRENT:-3}"
+      REPOHERDER_ALLOWED_HOSTS: "${REPOHERDER_ALLOWED_HOSTS:-github.com,www.github.com}"
+      REPOHERDER_GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+      REPOHERDER_SECURE_COOKIES: "${REPOHERDER_SECURE_COOKIES:-false}"
+      HOME: /data
+      TMPDIR: /data/tmp
+      TZ: "${TZ:-UTC}"
+    volumes:
+      - ./data:/data
+      # Uncomment both this mount and REPOHERDER_ROOTS in .env to clone into
+      # a directory outside the project:
+      # - /srv/projects:/projects
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

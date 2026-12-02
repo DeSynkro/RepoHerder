@@ -1,0 +1,145 @@
+<p align="center">
+  <img src="internal/web/static/brand/banner.svg" alt="RepoHerder — your repos, kept fresh" width="900">
+</p>
+
+<p align="center">
+  <strong>Your repos, kept fresh.</strong><br>
+  Paste a GitHub link, choose a folder, and RepoHerder keeps the checkout current.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPL v3"></a>
+  <a href="VERSION"><img src="https://img.shields.io/badge/version-0.1.0-orange.svg" alt="Version 0.1.0"></a>
+</p>
+
+RepoHerder is a small self-hosted web app for keeping local copies of GitHub
+repositories up to date. It clones each repository with its full history, checks
+for new commits on an interval, and fast-forwards the checkout when the remote
+moves. It never overwrites local changes.
+
+## Quick start
+
+```sh
+cp .env.example .env
+docker compose up -d --build
+```
+
+Open <http://localhost:8080> and create the admin password on the first-run
+screen. That is the only required setup step.
+
+To stop it:
+
+```sh
+docker compose down
+```
+
+Your data stays in `./data`.
+
+## Adding a repository
+
+1. Open the **Add a repository** form.
+2. Paste a GitHub URL, for example `https://github.com/owner/repo`.
+3. Leave the branch empty to use the default branch, or type a branch name.
+4. Choose where the checkout should live.
+5. Submit the form.
+
+The clone starts in the background. The dashboard shows the last check, current
+commit, local path and status. **Sync now** checks immediately; **Pause** stops
+the scheduled checks; **Remove** forgets the repository but leaves the files on
+disk.
+
+Private repositories use the `GITHUB_TOKEN` value from `.env`. Public
+repositories do not need a token.
+
+## Where files live
+
+Everything is under the project's `data/` directory by default:
+
+| Path | Contents |
+| --- | --- |
+| `data/state.json` | Repository list, status and admin password hash |
+| `data/repos/` | Default clone root, grouped as `owner/repo` |
+| `data/logs/` | Application log |
+| `data/tmp/` | Temporary files used by git and the app |
+
+Back up the whole `data/` directory.
+
+## Using another directory
+
+The container can only write to directories that are mounted into it. Add a
+volume to `docker-compose.yml`:
+
+```yaml
+volumes:
+  - ./data:/data
+  - /srv/projects:/projects
+```
+
+Then add the path to `.env`:
+
+```dotenv
+REPOHERDER_ROOTS=/data/repos,/projects
+```
+
+Restart with `docker compose up -d`, refresh the page, and `/projects` appears
+in the **Save to** dropdown. The user running the container must be able to
+write to the host directory. Set `PUID` and `PGID` in `.env` to match its owner.
+
+## Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PUID` / `PGID` | `1000` / `1000` | Owner of `./data` and cloned files |
+| `REPOHERDER_PORT` | `8080` | Host port for the web UI |
+| `GITHUB_TOKEN` | empty | Optional token for private repositories |
+| `REPOHERDER_CHECK_INTERVAL` | `15m` | How often repositories are checked |
+| `REPOHERDER_ROOTS` | `/data/repos` | Comma-separated clone roots |
+| `REPOHERDER_ALLOWED_HOSTS` | `github.com,www.github.com` | Accepted repository hosts |
+| `REPOHERDER_SECURE_COOKIES` | `false` | Set `true` when serving over HTTPS |
+
+`REPOHERDER_GIT_TIMEOUT`, `REPOHERDER_MAX_CONCURRENT` and `TZ` are also
+available. See [.env.example](.env.example).
+
+## How updates work
+
+RepoHerder runs `git ls-remote` first. If the remote commit has not changed, it
+does nothing else. If it has changed, it fetches and runs a fast-forward-only
+merge.
+
+- **Local changes:** fetch only, mark `Local changes`, leave the checkout alone.
+- **Diverged or force-pushed:** stop, mark `Diverged`, leave the checkout alone.
+- **Unreachable or deleted remote:** keep the last good copy and retry with
+  backoff.
+
+## Security
+
+- Login is required; the first-run account is stored as an Argon2id hash.
+- Repositories are cloned only from HTTPS GitHub URLs.
+- Clones must stay inside a mounted root; symlinked paths are rejected.
+- Git runs without a shell, submodules or LFS smudging.
+- The container runs non-root with `cap_drop: ALL`, `no-new-privileges` and a
+  read-only root filesystem.
+- No telemetry, analytics or external front-end assets.
+
+Read [docs/security.md](docs/security.md) before exposing the UI beyond your LAN.
+
+## Tech stack
+
+| Part | Technology |
+| --- | --- |
+| Language | Go |
+| Web UI | `net/http` and `html/template`, CSS only |
+| State | One JSON file with atomic writes |
+| Git | System `git` through `os/exec` |
+| Packaging | Docker Compose |
+
+## Docs
+
+- [Design](docs/design.md)
+- [Security](docs/security.md)
+- [Development](docs/development.md)
+- [Notes and future ideas](docs/notes.md)
+
+## License
+
+GPL-3.0-only. See [LICENSE](LICENSE).

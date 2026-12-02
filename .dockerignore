@@ -1,0 +1,10 @@
+.git
+.gitignore
+.cache
+.env
+data
+docs
+README.md
+LICENSE
+VERSION
+docker-compose.yml

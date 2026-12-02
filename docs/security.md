@@ -1,0 +1,136 @@
+# Security
+
+RepoHerder is designed for a trusted homelab network. It has a small attack
+surface, but it still clones code from the internet and writes to local disks.
+Treat the web UI as an administrative interface.
+
+## Threat model
+
+| Input | Risk | Control |
+| --- | --- | --- |
+| Repository URL | SSRF, command injection, path traversal | HTTPS-only, host allowlist, strict owner/name parsing, argument-vector git calls |
+| Repository contents | Malicious hooks, filters, submodules, LFS | No shell, no submodules, no LFS smudge, no hooks, no code browsing |
+| Web UI | Unauthorised access, CSRF, session theft | Login, Argon2id, session cookies, CSRF tokens, Origin checks, security headers |
+| Storage root | Writing outside the mounted directory | Root allowlist, `filepath.Rel` containment, symlink rejection |
+| Git credentials | Token leakage | Environment only, `GIT_ASKPASS`, never stored or rendered |
+| Container | Host compromise | Non-root, `cap_drop`, `no-new-privileges`, read-only rootfs, no Docker socket |
+
+## Repository links
+
+Only `https` URLs are accepted. `http`, `file`, `ssh`, `git` and `ext` URLs are
+rejected. The host must be listed in `REPOHERDER_ALLOWED_HOSTS`; the default is
+`github.com,www.github.com`. Ports, user information, query strings, fragments
+and extra path segments are rejected. Owner and repository names are restricted
+to `[A-Za-z0-9][A-Za-z0-9_.-]*` and are never used as shell input.
+
+If you add another forge later, review its URL scheme and host allowlist before
+enabling it.
+
+## Filesystem
+
+Repositories are cloned to `<root>/<owner>/<name>`. The root must be one of the
+paths in `REPOHERDER_ROOTS`. `internal/storage` checks the joined path stays
+inside the root and rejects symlinked components. An existing destination is
+never overwritten.
+
+The web UI never accepts a free-text host path. To add a location, mount it in
+Docker Compose and add it to `REPOHERDER_ROOTS`.
+
+## Git
+
+Git is invoked with `os/exec` and an argument vector, never through a shell.
+The environment is minimal:
+
+- `GIT_TERMINAL_PROMPT=0` prevents hangs.
+- `GIT_ALLOW_PROTOCOL=https` limits transfers to HTTPS.
+- `GIT_LFS_SKIP_SMUDGE=1` stops LFS filters from fetching content.
+- `GIT_CONFIG_NOSYSTEM=1` and `GIT_CONFIG_GLOBAL=/dev/null` ignore host config.
+- `--no-recurse-submodules` is always used; submodules are never initialised.
+- Every command has a timeout.
+
+A dirty working tree is fetched but never merged. A diverged or force-pushed
+history is left untouched and marked for manual resolution.
+
+## Authentication
+
+- The first-run setup creates a single admin password. Passwords must be at
+  least 12 characters.
+- Passwords are stored as Argon2id hashes: 64 MiB memory, 3 iterations,
+  parallelism 2, 32-byte key, random 16-byte salt.
+- Password hashing and verification are limited to two concurrent operations to
+  cap memory use.
+- Sessions are random 32-byte tokens kept in memory and expire after 12 hours.
+  Restarting RepoHerder logs everyone out.
+- Session cookies are `HttpOnly`, `SameSite=Strict` and optionally `Secure`.
+- Login is limited to five failed attempts per client IP per 15 minutes.
+- Authenticated forms use a per-session CSRF token. Login and setup use a
+  double-submit CSRF cookie.
+- POST requests with an `Origin` or `Referer` header must match the request
+  host.
+
+The login limiter uses `RemoteAddr`. Behind a reverse proxy, every client may
+appear to be the proxy. Use proxy-level rate limiting if that matters.
+
+## HTTP headers
+
+Every response includes:
+
+- `Content-Security-Policy` with `script-src 'none'`, `style-src 'self'`,
+  `frame-ancestors 'none'` and `form-action 'self'`.
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: no-referrer`
+- `Cross-Origin-Opener-Policy: same-origin`
+
+The UI has no JavaScript, no CDN assets, no inline styles and no external fonts.
+
+## Container
+
+`docker-compose.yml` runs the app as a non-root user with:
+
+- `cap_drop: ALL`
+- `no-new-privileges:true`
+- a read-only root filesystem
+- a small tmpfs at `/tmp`
+- no Docker socket
+- log rotation
+
+The data volume and any additional clone roots are the only writable paths.
+
+## Credentials
+
+`GITHUB_TOKEN` is read from the environment. It is passed to git through the
+environment and `GIT_ASKPASS`, never through a URL or command-line argument. It
+is not written to `state.json` and is not rendered in the UI. Logs do not print
+the token.
+
+Use a fine-grained token with read-only access to the repositories RepoHerder
+should clone. Public repositories do not need a token.
+
+## Deployment checklist
+
+- Keep the UI on your LAN or behind a VPN.
+- If exposing it through a reverse proxy, terminate TLS there and set
+  `REPOHERDER_SECURE_COOKIES=true`.
+- Do not publish the port directly to the internet.
+- Keep `data/` backed up; it contains the admin hash and repository list.
+- Keep the token in `.env` or your orchestrator's secret store, with restrictive
+  file permissions.
+- Review new clone roots before adding them.
+- Update the image and dependencies regularly.
+
+## Known limitations
+
+- Single admin account; no multi-user roles, 2FA or audit log.
+- GitHub-only URL validation in v1.
+- No webhook support; checks are interval-based.
+- In-memory sessions are lost on restart.
+- Removing a repository does not delete its files.
+- No automated repair for diverged or force-pushed histories.
+- No upload, file browser or code execution features, by design.
+
+## Reporting a problem
+
+Open a private security advisory in the project repository. Do not include
+tokens, private repository contents or full `data/state.json` files in a public
+issue.
