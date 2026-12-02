@@ -174,7 +174,9 @@
           <option value="status" {{if eq .Sort "status"}}selected{{end}}>Status</option>
           <option value="checked" {{if eq .Sort "checked"}}selected{{end}}>Last check</option>
           <option value="updated" {{if eq .Sort "updated"}}selected{{end}}>Last sync</option>
+          <option value="commit" {{if eq .Sort "commit"}}selected{{end}}>Last commit</option>
         </select>
+        <button class="button button-small" type="submit">Apply</button>
         <input id="repo-search" class="search-input" name="q" type="search" value="{{.Query}}" placeholder="Search repositories" aria-label="Search repositories" autocomplete="off">
       </form>
 

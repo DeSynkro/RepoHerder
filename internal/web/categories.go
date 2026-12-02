@@ -14,12 +14,13 @@ const (
 	sortName     = "name"
 	sortChecked  = "checked"
 	sortUpdated  = "updated"
+	sortCommit   = "commit"
 	sortStatus   = "status"
 )
 
 func validSortMode(value string) bool {
 	switch value {
-	case sortCategory, sortOwner, sortName, sortChecked, sortUpdated, sortStatus:
+	case sortCategory, sortOwner, sortName, sortChecked, sortUpdated, sortCommit, sortStatus:
 		return true
 	default:
 		return false
@@ -48,6 +49,13 @@ func sortRepos(repos []store.Repo, mode string) {
 	case sortUpdated:
 		sort.SliceStable(repos, func(i, j int) bool {
 			if comparison := compareTimeDesc(repos[i].LastUpdatedAt, repos[j].LastUpdatedAt); comparison != 0 {
+				return comparison < 0
+			}
+			return compareCategory(repos[i], repos[j]) < 0
+		})
+	case sortCommit:
+		sort.SliceStable(repos, func(i, j int) bool {
+			if comparison := compareTimeDesc(repos[i].LastCommitAt, repos[j].LastCommitAt); comparison != 0 {
 				return comparison < 0
 			}
 			return compareCategory(repos[i], repos[j]) < 0

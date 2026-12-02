@@ -71,6 +71,27 @@ func TestSortReposByUpdated(t *testing.T) {
 	}
 }
 
+func TestSortReposByCommit(t *testing.T) {
+	old := time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC)
+	middle := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	recent := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	repos := []store.Repo{
+		{Owner: "old", Name: "repo", LastCommitAt: old},
+		{Owner: "never", Name: "repo"},
+		{Owner: "recent", Name: "repo", LastCommitAt: recent},
+		{Owner: "middle", Name: "repo", LastCommitAt: middle},
+	}
+	sortRepos(repos, sortCommit)
+
+	want := []string{"recent", "middle", "old", "never"}
+	for index, repo := range repos {
+		if repo.Owner != want[index] {
+			t.Fatalf("repo %d = %q, want %q", index, repo.Owner, want[index])
+		}
+	}
+}
+
 func TestSortReposByStatusPutsProblemsFirst(t *testing.T) {
 	repos := []store.Repo{
 		{Owner: "ok", Name: "repo", Status: "ok"},
