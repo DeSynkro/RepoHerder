@@ -11,9 +11,11 @@
       </div>
       <div class="repo-meta">
         <span class="repo-branch">{{if .Branch}}{{.Branch}}{{else}}default{{end}}</span>
-        <span>Last check: {{if .LastCheckedAt.IsZero}}never{{else}}{{timeAgo .LastCheckedAt}}{{end}}</span>
-        <span>Last synced: {{if .LastUpdatedAt.IsZero}}never{{else}}<time datetime="{{isoTime .LastUpdatedAt}}">{{formatTime .LastUpdatedAt}}</time>{{end}}</span>
-        <span class="repo-commit">Last commit: {{if .LastCommit}}<code class="commit-value">{{shortCommit .LastCommit}}{{if not .LastCommitAt.IsZero}} · <time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}</code>{{else}}—{{end}}</span>
+        <div class="repo-times">
+          <span class="repo-commit">Last commit: {{if .LastCommit}}<code class="commit-value">{{shortCommit .LastCommit}}{{if not .LastCommitAt.IsZero}} · <time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}</code>{{else}}—{{end}}</span>
+          <span class="repo-time-sep">Last check: {{if .LastCheckedAt.IsZero}}never{{else}}{{timeAgo .LastCheckedAt}}{{end}}</span>
+          <span class="repo-time-sep">Last synced: {{if .LastUpdatedAt.IsZero}}never{{else}}<time datetime="{{isoTime .LastUpdatedAt}}">{{formatTime .LastUpdatedAt}}</time>{{end}}</span>
+        </div>
         <span class="repo-path"><code>{{.Path}}</code></span>
       </div>
     </div>

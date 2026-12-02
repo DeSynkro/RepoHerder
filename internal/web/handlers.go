@@ -191,7 +191,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	data.Compact = view == viewCompact
 	data.Query = query
 	data.Stats = summarizeRepos(allRepos)
-	data.RecentRepos = recentRepos(allRepos, 4)
+	data.RecentRepos = recentRepos(allRepos, 5)
 	s.render(w, "index.html", http.StatusOK, data)
 }
 
@@ -434,7 +434,7 @@ func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
 	data.Compact = view == viewCompact
 	data.Query = query
 	data.Stats = summarizeRepos(allRepos)
-	data.RecentRepos = recentRepos(allRepos, 4)
+	data.RecentRepos = recentRepos(allRepos, 5)
 	data.RepoTotal = len(allRepos)
 
 	render := func(name string) (string, bool) {

@@ -265,15 +265,6 @@ code {
   color: var(--sidebar-ink);
 }
 
-.side-link.active::after {
-  background: var(--brand-amber);
-  border-radius: 50%;
-  content: "";
-  height: 6px;
-  margin-left: auto;
-  width: 6px;
-}
-
 .side-icon {
   flex: 0 0 18px;
   height: 18px;
@@ -1147,12 +1138,29 @@ svg {
 }
 
 .repo-meta {
+  align-items: center;
   color: var(--ink-3);
   display: flex;
   flex-wrap: wrap;
   font-size: 13px;
   gap: 4px 10px;
   margin-top: 7px;
+}
+
+.repo-times {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.repo-time-sep::before {
+  color: var(--line-strong);
+  content: "|";
+  font-family: var(--mono);
+  font-size: 11px;
+  margin-right: 8px;
 }
 
 .repo-meta code {
