@@ -21,6 +21,50 @@ func TestSafeJoinBuildsPath(t *testing.T) {
 	}
 }
 
+func TestSafeJoinCategory(t *testing.T) {
+	root := t.TempDir()
+
+	got, err := storage.SafeJoinCategory(root, "Tools", "owner", "repo")
+	if err != nil {
+		t.Fatalf("SafeJoinCategory returned error: %v", err)
+	}
+	want := filepath.Join(root, "Tools", "owner", "repo")
+	if got != want {
+		t.Fatalf("SafeJoinCategory = %q, want %q", got, want)
+	}
+
+	empty, err := storage.SafeJoinCategory(root, "", "owner", "repo")
+	if err != nil {
+		t.Fatalf("SafeJoinCategory with empty category returned error: %v", err)
+	}
+	if empty != filepath.Join(root, "owner", "repo") {
+		t.Fatalf("empty category path = %q", empty)
+	}
+}
+
+func TestSafeJoinCategoryRejectsBadCategories(t *testing.T) {
+	root := t.TempDir()
+
+	bad := []string{
+		".",
+		"..",
+		"../escape",
+		"a/b",
+		`a\b`,
+		".hidden",
+		"bad\x00category",
+		"bad:category",
+	}
+
+	for _, category := range bad {
+		t.Run(category, func(t *testing.T) {
+			if got, err := storage.SafeJoinCategory(root, category, "owner", "repo"); err == nil {
+				t.Fatalf("SafeJoinCategory(%q) = %q, want error", category, got)
+			}
+		})
+	}
+}
+
 func TestSafeJoinRejectsBadComponents(t *testing.T) {
 	root := t.TempDir()
 

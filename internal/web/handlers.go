@@ -167,10 +167,14 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	repos := s.store.Repos()
+	sortRepos(repos)
+
 	data := s.baseData(r, "Repositories")
 	data.LoggedIn = true
 	data.CSRF = found.CSRF
-	data.Repos = s.store.Repos()
+	data.Categories = categoryNames(repos)
+	data.Repos = repos
 	s.render(w, "index.html", http.StatusOK, data)
 }
 
@@ -189,6 +193,7 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	rawURL := strings.TrimSpace(r.FormValue("url"))
 	branch := strings.TrimSpace(r.FormValue("branch"))
 	rootPath := strings.TrimSpace(r.FormValue("root"))
+	category := canonicalCategory(r.FormValue("category"), categoryNames(s.store.Repos()))
 
 	root, ok := findRoot(s.cfg.Roots, rootPath)
 	if !ok {
@@ -206,7 +211,7 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	destination, err := storage.SafeJoin(root.Path, ref.Owner, ref.Name)
+	destination, err := storage.SafeJoinCategory(root.Path, category, ref.Owner, ref.Name)
 	if err != nil {
 		redirectWith(w, r, "/", "", err.Error())
 		return
@@ -229,6 +234,7 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		URL:         ref.URL,
 		Owner:       ref.Owner,
 		Name:        ref.Name,
+		Category:    category,
 		Branch:      branch,
 		Root:        root.Path,
 		Path:        destination,

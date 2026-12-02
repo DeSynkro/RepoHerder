@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 var componentPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
@@ -19,11 +20,21 @@ var componentPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 // below root. Existing symlink components are rejected so a link cannot move
 // the clone somewhere else.
 func SafeJoin(root, owner, name string) (string, error) {
+	return SafeJoinCategory(root, "", owner, name)
+}
+
+// SafeJoinCategory is SafeJoin with an optional category directory. An empty
+// category keeps the original <root>/<owner>/<repo> layout.
+func SafeJoinCategory(root, category, owner, name string) (string, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", fmt.Errorf("storage root is empty")
 	}
 	if !validComponent(owner) || !validComponent(name) {
 		return "", fmt.Errorf("invalid repository owner or name")
+	}
+	category = strings.TrimSpace(category)
+	if category != "" && !validCategory(category) {
+		return "", fmt.Errorf("invalid category %q", category)
 	}
 
 	root, err := filepath.Abs(root)
@@ -32,7 +43,13 @@ func SafeJoin(root, owner, name string) (string, error) {
 	}
 	root = filepath.Clean(root)
 
-	destination := filepath.Join(root, owner, name)
+	parts := []string{root}
+	if category != "" {
+		parts = append(parts, category)
+	}
+	parts = append(parts, owner, name)
+	destination := filepath.Join(parts...)
+
 	relative, err := filepath.Rel(root, destination)
 	if err != nil {
 		return "", fmt.Errorf("check destination: %w", err)
@@ -87,4 +104,24 @@ func CheckDestination(path string) error {
 
 func validComponent(value string) bool {
 	return value != "." && value != ".." && len(value) <= 100 && componentPattern.MatchString(value)
+}
+
+// validCategory is looser than validComponent so names such as "Home Lab" are
+// allowed, but it still guarantees a single safe path component.
+func validCategory(value string) bool {
+	if value == "" || len(value) > 64 {
+		return false
+	}
+	if value == "." || value == ".." || strings.HasPrefix(value, ".") {
+		return false
+	}
+	if strings.ContainsAny(value, `/\<>:"|?*`) {
+		return false
+	}
+	for _, char := range value {
+		if char == 0 || unicode.IsControl(char) {
+			return false
+		}
+	}
+	return true
 }

@@ -28,10 +28,12 @@ enabling it.
 
 ## Filesystem
 
-Repositories are cloned to `<root>/<owner>/<name>`. The root must be one of the
+Repositories are cloned to `<root>/<category>/<owner>/<name>`, or
+`<root>/<owner>/<name>` when no category is set. The root must be one of the
 paths in `REPOHERDER_ROOTS`. `internal/storage` checks the joined path stays
-inside the root and rejects symlinked components. An existing destination is
-never overwritten.
+inside the root and rejects symlinked components. Category names are limited to
+one safe path component; slashes, `..`, control characters and similar names
+are rejected. An existing destination is never overwritten.
 
 The web UI never accepts a free-text host path. To add a location, mount it in
 Docker Compose and add it to `REPOHERDER_ROOTS`.

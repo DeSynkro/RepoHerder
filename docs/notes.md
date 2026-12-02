@@ -42,6 +42,8 @@ one page.
 - GitLab, Gitea, Forgejo and generic HTTPS Git sources behind an allowlist.
 - Per-repository intervals.
 - Optional all-branch and tag mirroring.
+- A category manager for renaming categories or moving a repository between
+  them. V1 keeps categories implicit and one-per-repository.
 - A "repair" action for diverged or force-pushed repositories, with an explicit
   confirmation and a backup of the old checkout.
 - Import existing clones by scanning a root.

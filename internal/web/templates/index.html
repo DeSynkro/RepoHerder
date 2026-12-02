@@ -20,6 +20,11 @@
       <input id="repo-url" name="url" type="url" placeholder="https://github.com/owner/repo" autocomplete="url" required>
     </div>
     <div class="field">
+      <label for="repo-category">Category <span class="optional">optional</span></label>
+      <input id="repo-category" name="category" type="text" list="category-list" placeholder="Uncategorized" maxlength="64">
+      <datalist id="category-list">{{range .Categories}}<option value="{{.}}"></option>{{end}}</datalist>
+    </div>
+    <div class="field">
       <label for="repo-branch">Branch <span class="optional">optional</span></label>
       <input id="repo-branch" name="branch" type="text" placeholder="default">
     </div>
@@ -50,6 +55,7 @@
     <li class="repo-card">
       <div class="repo-top">
         <div class="repo-name">
+          {{if .Category}}<span class="repo-category">{{.Category}}</span>{{end}}
           <a href="{{.URL}}" target="_blank" rel="noreferrer noopener">{{.Owner}}/{{.Name}}</a>
           {{if .Paused}}
           <span class="status status-paused">Paused</span>

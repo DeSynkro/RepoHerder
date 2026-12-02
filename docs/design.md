@@ -65,7 +65,10 @@ data/
     repoherder.log
   tmp/              temporary files; cleaned on startup
 repos/              default clone root
-  <owner>/
+  <category>/       optional category
+    <owner>/
+      <repo>/
+  <owner>/          used when no category is set
     <repo>/
 ```
 
@@ -91,9 +94,10 @@ operator deliberately mounted.
       "url": "https://github.com/owner/repo",
       "owner": "owner",
       "name": "repo",
+      "category": "Tools",
       "branch": "main",
       "root": "/repos",
-      "path": "/repos/owner/repo",
+      "path": "/repos/Tools/owner/repo",
       "added_at": "2026-12-02T10:00:00Z",
       "last_checked_at": "2026-12-02T10:15:00Z",
       "last_updated_at": "2026-12-02T10:15:02Z",

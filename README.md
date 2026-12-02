@@ -50,14 +50,31 @@ Your state stays in `./data` and your checkouts stay in `./repos`.
 
 1. Open the **Add a repository** form.
 2. Paste a GitHub URL, for example `https://github.com/owner/repo`.
-3. Leave the branch empty to use the default branch, or type a branch name.
-4. Choose where the checkout should live. The default `/repos` maps to `./repos`.
-5. Submit the form.
+3. Optionally type a category, or pick one from the suggestions.
+4. Leave the branch empty to use the default branch, or type a branch name.
+5. Choose where the checkout should live. The default `/repos` maps to `./repos`.
+6. Submit the form.
 
 The clone starts in the background. The dashboard shows the last check, current
-commit, local path and status. **Sync now** checks immediately; **Pause** stops
-the scheduled checks; **Remove** forgets the repository but leaves the files on
-disk.
+commit, category, local path and status. **Sync now** checks immediately;
+**Pause** stops the scheduled checks; **Remove** forgets the repository but
+leaves the files on disk.
+
+### Categories
+
+Categories are optional and live directly above the owner folder:
+
+```text
+repos/
+  Tools/owner/repo
+  Media/owner/repo
+  owner/repo              ← no category
+```
+
+You can type a new category or choose an existing one from the input
+suggestions. Categories are created on first use and disappear from the
+suggestions when no repository uses them anymore. Matching is
+case-insensitive, so typing `tools` reuses an existing `Tools` category.
 
 Private repositories use the `GITHUB_TOKEN` value from `.env`. Public
 repositories do not need a token.
@@ -68,7 +85,7 @@ By default, state and checkouts are split into two project folders:
 
 | Path | Contents |
 | --- | --- |
-| `repos/` | Default clone root, grouped as `owner/repo` |
+| `repos/` | Default clone root, grouped as `category/owner/repo` or `owner/repo` |
 | `data/state.json` | Repository list, status and admin password hash |
 | `data/logs/` | Application log |
 | `data/tmp/` | Temporary files used by git and the app |

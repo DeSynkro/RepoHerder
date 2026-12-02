@@ -28,6 +28,7 @@ type pageData struct {
 	CSRF        string
 	Roots       []config.Root
 	DefaultRoot string
+	Categories  []string
 	Repos       []store.Repo
 	Repo        store.Repo
 	Notice      string

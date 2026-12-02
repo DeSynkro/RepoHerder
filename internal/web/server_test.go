@@ -303,6 +303,110 @@ func TestAddRepoAddsQueuedRepository(t *testing.T) {
 	}
 }
 
+func TestAddRepoWithCategory(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos", url.Values{
+		"url":      {"https://github.com/owner/repo"},
+		"root":     {env.cfg.Roots[0].Path},
+		"category": {"Tools"},
+		"csrf":     {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos = %d, want 200; body:\n%s", status, body)
+	}
+
+	repos := env.store.Repos()
+	if len(repos) != 1 {
+		t.Fatalf("repos = %d, want 1", len(repos))
+	}
+	repo := repos[0]
+	if repo.Category != "Tools" {
+		t.Fatalf("Category = %q, want Tools", repo.Category)
+	}
+	wantPath := filepath.Join(env.cfg.Roots[0].Path, "Tools", "owner", "repo")
+	if repo.Path != wantPath {
+		t.Fatalf("Path = %q, want %q", repo.Path, wantPath)
+	}
+}
+
+func TestAddRepoReusesCategorySpelling(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":      {"https://github.com/owner/first"},
+		"root":     {env.cfg.Roots[0].Path},
+		"category": {"Tools"},
+		"csrf":     {csrf},
+	})
+	_, body = env.get(t, "/")
+	csrf = extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":      {"https://github.com/owner/second"},
+		"root":     {env.cfg.Roots[0].Path},
+		"category": {"tools"},
+		"csrf":     {csrf},
+	})
+
+	repos := env.store.Repos()
+	if len(repos) != 2 {
+		t.Fatalf("repos = %d, want 2", len(repos))
+	}
+	for _, repo := range repos {
+		if repo.Category != "Tools" {
+			t.Fatalf("Category = %q, want canonical Tools", repo.Category)
+		}
+	}
+}
+
+func TestAddRepoRejectsUnsafeCategory(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":      {"https://github.com/owner/repo"},
+		"root":     {env.cfg.Roots[0].Path},
+		"category": {"../escape"},
+		"csrf":     {csrf},
+	})
+	if len(env.store.Repos()) != 0 {
+		t.Fatal("repository was added with an unsafe category")
+	}
+}
+
+func TestDashboardShowsCategorySuggestionsAndBadge(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":      {"https://github.com/owner/repo"},
+		"root":     {env.cfg.Roots[0].Path},
+		"category": {"Tools"},
+		"csrf":     {csrf},
+	})
+
+	_, body = env.get(t, "/")
+	if !strings.Contains(body, `list="category-list"`) {
+		t.Fatal("add form does not use the category datalist")
+	}
+	if !strings.Contains(body, `<option value="Tools">`) {
+		t.Fatal("category suggestion is missing")
+	}
+	if !strings.Contains(body, `class="repo-category"`) {
+		t.Fatal("category badge is missing")
+	}
+}
+
 func TestAddRepoRejectsExistingDestination(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)

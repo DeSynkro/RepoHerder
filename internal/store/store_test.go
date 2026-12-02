@@ -33,15 +33,16 @@ func TestOpenCreatesState(t *testing.T) {
 func TestAddPersistsAcrossOpen(t *testing.T) {
 	dir := t.TempDir()
 	repo := store.Repo{
-		ID:      "abc",
-		URL:     "https://github.com/owner/repo",
-		Owner:   "owner",
-		Name:    "repo",
-		Branch:  "main",
-		Root:    filepath.Join(dir, "repos"),
-		Path:    filepath.Join(dir, "repos", "owner", "repo"),
-		Status:  "queued",
-		AddedAt: time.Now().UTC(),
+		ID:       "abc",
+		URL:      "https://github.com/owner/repo",
+		Owner:    "owner",
+		Name:     "repo",
+		Branch:   "main",
+		Category: "Tools",
+		Root:     filepath.Join(dir, "repos"),
+		Path:     filepath.Join(dir, "repos", "Tools", "owner", "repo"),
+		Status:   "queued",
+		AddedAt:  time.Now().UTC(),
 	}
 
 	s, err := store.Open(dir)
@@ -60,7 +61,7 @@ func TestAddPersistsAcrossOpen(t *testing.T) {
 	if !ok {
 		t.Fatal("repo abc was not persisted")
 	}
-	if got.URL != repo.URL || got.Path != repo.Path || got.Status != "queued" {
+	if got.URL != repo.URL || got.Path != repo.Path || got.Status != "queued" || got.Category != "Tools" {
 		t.Fatalf("persisted repo = %+v, want %+v", got, repo)
 	}
 }
