@@ -146,6 +146,7 @@ Read [docs/security.md](docs/security.md) before exposing the UI beyond your LAN
 ## Docs
 
 - [Design](docs/design.md)
+- [Implementation plan](docs/implementation-plan.md)
 - [Security](docs/security.md)
 - [Development](docs/development.md)
 - [Notes and future ideas](docs/notes.md)
