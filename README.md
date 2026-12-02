@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Your repos, kept fresh.</strong><br>
-  Paste a GitHub link, choose a folder, and RepoHerder keeps the checkout current.
+  Paste a repository link, choose a folder, and RepoHerder keeps the checkout current.
 </p>
 
 <p align="center">
@@ -12,10 +12,10 @@
   <a href="VERSION"><img src="https://img.shields.io/badge/version-0.1.0-orange.svg" alt="Version 0.1.0"></a>
 </p>
 
-RepoHerder is a small self-hosted web app for keeping local copies of GitHub
-repositories up to date. It clones each repository with its full history, checks
-for new commits on an interval, and fast-forwards the checkout when the remote
-moves. It never overwrites local changes.
+RepoHerder is a small self-hosted web app for keeping local copies of GitHub,
+GitLab and Codeberg repositories up to date. It clones each repository with its
+full history, checks for new commits on an interval, and fast-forwards the
+checkout when the remote moves. It never overwrites local changes.
 
 ## Quick start
 
@@ -137,8 +137,8 @@ overwriting the first.
 
 Use the search box to match a category, owner, repository name, path or status.
 Use **Sort** to order by category, owner, repository name, status, last check or
-last update. **Compact** tightens the cards and hides the path. Sort and view
-choices are remembered in the browser.
+last update. **Compact** tightens the rows and hides the path and commit. Sort
+and view choices are remembered in the browser.
 
 The **Change password** link in the header changes the admin password and
 signs out every other session.

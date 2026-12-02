@@ -5,40 +5,104 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Title}} · RepoHerder</title>
-  <meta name="description" content="Keep local copies of your favorite GitHub repositories up to date.">
+  <meta name="description" content="Keep local copies of your favorite repositories up to date.">
   <link rel="icon" href="/static/brand/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
 </head>
-<body>
-  <header class="topbar">
+<body{{if .LoggedIn}} class="is-app"{{else}} class="is-auth"{{end}}>
+{{if .LoggedIn}}
+<div class="app-shell">
+  <aside class="sidebar">
     <a class="brand" href="/" aria-label="RepoHerder home">
-      <img src="/static/brand/logo.svg" alt="" width="30" height="30">
-      <span>RepoHerder</span>
+      <img class="brand-mark" src="/static/brand/icon.svg" alt="" width="38" height="38">
+      <span class="brand-name">Repo<span>Herder</span></span>
     </a>
-    {{if .LoggedIn}}
-    <nav class="topbar-actions">
-      <a class="button button-quiet" href="/help">How to use</a>
-      <a class="button button-quiet" href="/hosts">Hosts</a>
-      <a class="button button-quiet" href="/password">Change password</a>
+    <p class="brand-tagline">Your repos, kept fresh.</p>
+
+    <nav class="side-nav" aria-label="Main">
+      <a class="side-link {{if eq .Title "Repositories"}}active{{end}}" href="/">
+        {{template "icon-repos"}}<span>Repositories</span><span class="side-count">{{.RepoTotal}}</span>
+      </a>
+      <a class="side-link {{if eq .Title "Repository hosts"}}active{{end}}" href="/hosts">
+        {{template "icon-server"}}<span>Hosts</span>
+      </a>
+      <a class="side-link {{if eq .Title "How to use"}}active{{end}}" href="/help">
+        {{template "icon-book"}}<span>How to use</span>
+      </a>
+    </nav>
+
+    <div class="side-foot">
+      <a class="side-link {{if eq .Title "Change password"}}active{{end}}" href="/password">
+        {{template "icon-key"}}<span>Change password</span>
+      </a>
       <form method="post" action="/logout" class="logout-form">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button class="button button-quiet" type="submit">Log out</button>
+        <button class="side-link side-button" type="submit">{{template "icon-logout"}}<span>Log out</span></button>
       </form>
-    </nav>
-    {{end}}
-  </header>
+      <p class="side-version">v{{.Version}}</p>
+    </div>
 
-  <main class="shell">
-    {{if .Error}}<div class="flash flash-error" role="alert">{{.Error}}</div>{{end}}
-    {{if .Notice}}<div class="flash flash-ok" role="status">{{.Notice}}</div>{{end}}
-    {{template "content" .}}
-  </main>
+    <details class="mobile-menu">
+      <summary aria-label="Open menu">{{template "icon-menu"}}</summary>
+      <div class="mobile-menu-panel">
+        <a class="{{if eq .Title "Repositories"}}active{{end}}" href="/">{{template "icon-repos"}}Repositories</a>
+        <a class="{{if eq .Title "Repository hosts"}}active{{end}}" href="/hosts">{{template "icon-server"}}Hosts</a>
+        <a class="{{if eq .Title "How to use"}}active{{end}}" href="/help">{{template "icon-book"}}How to use</a>
+        <hr>
+        <a class="{{if eq .Title "Change password"}}active{{end}}" href="/password">{{template "icon-key"}}Change password</a>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <button type="submit">{{template "icon-logout"}}Log out</button>
+        </form>
+      </div>
+    </details>
+  </aside>
 
+  <div class="app-main">
+    <header class="topbar">
+      <div class="topbar-context">
+        <span class="topbar-dot"></span>
+        <span>Local only</span>
+        <span class="topbar-sep">/</span>
+        <span class="topbar-count">{{.RepoTotal}} repositories</span>
+      </div>
+      <div class="topbar-actions">
+        <a class="button button-quiet button-small" href="/#add-repository">{{template "icon-plus"}}Add repository</a>
+        <form method="post" action="/repos/sync-all" class="inline-form">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <button class="button button-primary button-small" type="submit">{{template "icon-sync"}}Sync all</button>
+        </form>
+      </div>
+    </header>
+
+    <main class="page">
+      {{if .Error}}<div class="flash flash-error" role="alert">{{.Error}}</div>{{end}}
+      {{if .Notice}}<div class="flash flash-ok" role="status">{{.Notice}}</div>{{end}}
+      {{template "content" .}}
+    </main>
+
+    <footer class="footer">
+      <span>No telemetry. Your repositories stay on this machine.</span>
+      <span class="version">v{{.Version}}</span>
+    </footer>
+  </div>
+</div>
+{{else}}
+<main class="auth-shell">
+  <a class="auth-brand" href="/" aria-label="RepoHerder home">
+    <img src="/static/brand/icon.svg" alt="" width="42" height="42">
+    <span>Repo<span>Herder</span></span>
+  </a>
+  {{if .Error}}<div class="flash flash-error" role="alert">{{.Error}}</div>{{end}}
+  {{if .Notice}}<div class="flash flash-ok" role="status">{{.Notice}}</div>{{end}}
+  {{template "content" .}}
   <footer class="footer">
     <span>No telemetry. Your repositories stay on this machine.</span>
     <span class="version">v{{.Version}}</span>
   </footer>
+</main>
+{{end}}
 </body>
 </html>
 {{end}}

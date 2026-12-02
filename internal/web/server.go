@@ -148,6 +148,7 @@ func parseTemplates() map[string]*template.Template {
 		tmpl = template.Must(tmpl.ParseFS(
 			assets,
 			"templates/layout.html",
+			"templates/icons.html",
 			"templates/repo-list.html",
 			"templates/"+page,
 		))

@@ -1,8 +1,14 @@
 {{define "content"}}
-<section class="auth-card card">
-  <p class="eyebrow">Remove repository</p>
-  <h1>{{.Repo.Owner}}/{{.Repo.Name}}</h1>
-  <p>Removing a repository only removes it from RepoHerder by default. The local checkout is kept.</p>
+<div class="page-head">
+  <div>
+    <p class="page-kicker">Remove repository</p>
+    <h1>{{.Repo.Owner}}/{{.Repo.Name}}</h1>
+    <p class="page-sub">The local checkout is kept unless you choose to delete it.</p>
+  </div>
+</div>
+
+<section class="panel auth-card narrow">
+  <p>Removing a repository only removes it from RepoHerder by default.</p>
   <p class="path-line">The checkout is at <code class="path">{{.Repo.Path}}</code>.</p>
 
   <form method="post" action="/repos/{{.Repo.ID}}/delete" class="stack-form">

@@ -40,6 +40,9 @@ type pageData struct {
 	EnvHosts          []string
 	CustomHosts       []string
 	AllowPrivateHosts bool
+	RepoTotal         int
+	Stats             repoStats
+	RecentRepos       []store.Repo
 	Notice            string
 	Error             string
 	Version           string
@@ -235,6 +238,7 @@ func (s *Server) baseData(r *http.Request, title string) pageData {
 		Error:         queryMessage(r, "error"),
 		Version:       Version,
 		CheckInterval: intervalLabel(s.cfg.CheckInterval),
+		RepoTotal:     len(s.store.Repos()),
 	}
 }
 

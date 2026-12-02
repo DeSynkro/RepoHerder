@@ -211,7 +211,10 @@ instead of silently starting empty.
 ## Web UI
 
 - Server-rendered HTML, CSS only. All actions are normal form posts.
-- Dashboard: add form, repository list, status, last check, path and actions.
+- App shell with a sidebar for Repositories, Hosts and How to use, a top bar
+  for adding and syncing, and a fluid content area.
+- Dashboard: stat cards, a compact add form with advanced options, repository
+  rows, herd health by status, and recently updated repositories.
 - Search by category, owner, name, path or status.
 - Sort by category, owner, name, status, last check or last update; choose a
   comfortable or compact list. Both preferences are stored in a browser cookie.
@@ -223,9 +226,10 @@ instead of silently starting empty.
   optional flat layout, storage root or custom directory.
 - Actions: download the last synced commit as a ZIP, sync now, sync all active
   repositories, pause/resume, remove from RepoHerder.
-- Each card shows the last check (relative), last commit SHA and commit
-  timestamp, and the last synced timestamp. Absolute timestamps are rendered as
-  `<time>` values and converted to the browser's local timezone.
+- Each repository row shows the last check (relative), last commit SHA and
+  commit timestamp, the last synced timestamp, and its local path. Absolute
+  timestamps are rendered as `<time>` values and converted to the browser's
+  local timezone.
 - Removing a repository keeps its files by default. The confirmation page has
   an explicit checkbox to delete the local checkout as well.
 - Login, first-run setup and delete confirmation are separate pages.

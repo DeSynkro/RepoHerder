@@ -1,8 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RepoHerder">
-  <rect width="64" height="64" rx="14" fill="#1f6f4a"/>
-  <path d="M15 43c8-15 26-18 34-7" fill="none" stroke="#f5f3ed" stroke-width="3.5" stroke-linecap="round"/>
-  <circle cx="19" cy="25" r="5" fill="#f5f3ed"/>
-  <circle cx="33" cy="20" r="5" fill="#f5f3ed"/>
-  <circle cx="47" cy="27" r="5" fill="#f5f3ed"/>
-  <path d="M19 30v5M33 25v5M47 32v5" stroke="#f5f3ed" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="RepoHerder favicon">
+<defs>
+  <linearGradient id="sbg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#4397E8"/>
+    <stop offset="1" stop-color="#2A6FBE"/>
+  </linearGradient>
+  <clipPath id="shc">
+    <path d="M196 178 C246 150 306 156 342 190 C358 206 366 226 382 238 C408 254 436 266 442 286 C448 306 430 322 408 320 C386 318 366 306 352 292 C338 316 304 332 270 328 C228 324 192 296 182 256 C174 222 180 192 196 178 Z"/>
+  </clipPath>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#sbg)"/>
+<g transform="translate(-47 15)">
+  <path d="M196 178 C246 150 306 156 342 190 C358 206 366 226 382 238 C408 254 436 266 442 286 C448 306 430 322 408 320 C386 318 366 306 352 292 C338 316 304 332 270 328 C228 324 192 296 182 256 C174 222 180 192 196 178 Z"
+        fill="#FFF8EC" stroke="#172A46" stroke-width="12" stroke-linejoin="round"/>
+  <g clip-path="url(#shc)">
+    <path d="M196 170 C242 148 294 160 322 184 C338 198 338 214 324 224 C306 238 278 234 256 218 C234 202 208 186 196 170 Z" fill="#2F7FD3"/>
+  </g>
+  <path d="M212 168 C178 176 154 214 154 252 C154 286 170 310 194 314 C210 316 220 306 216 290 C208 256 216 214 232 188 C238 178 228 164 212 168 Z"
+        fill="#2F7FD3" stroke="#172A46" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M424 276 C436 272 450 280 452 292 C454 306 442 316 428 312 C416 308 410 298 412 288 Z" fill="#172A46"/>
+  <circle cx="342" cy="242" r="14" fill="#172A46"/>
+  <circle cx="337" cy="237" r="4" fill="#fff"/>
+</g>
+
 </svg>

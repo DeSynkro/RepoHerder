@@ -1,12 +1,14 @@
 {{define "content"}}
-<section class="hero help-hero">
-  <p class="eyebrow">How to use</p>
-  <h1>RepoHerder in a minute.</h1>
-  <p class="lede">Add a repository link once. RepoHerder clones it, checks for new commits, and keeps the local checkout fast-forwarded.</p>
-</section>
+<div class="page-head">
+  <div>
+    <p class="page-kicker">Guide</p>
+    <h1>How to use</h1>
+    <p class="page-sub">Add a repository link once. RepoHerder clones it, checks for new commits, and keeps the local checkout fast-forwarded.</p>
+  </div>
+</div>
 
 <div class="help-grid">
-  <section class="card help-section">
+  <section class="panel help-section">
     <h2>Add a repository</h2>
     <ol>
       <li>Paste an HTTPS link from GitHub, GitLab or Codeberg, such as <code>https://github.com/owner/repo</code> or <code>https://gitlab.com/group/subgroup/repo</code>.</li>
@@ -18,7 +20,7 @@
     <p class="muted">Another host? Open <strong>Hosts</strong> in the header, add its hostname, and tick the trust box. Only add a server you control or trust.</p>
   </section>
 
-  <section class="card help-section">
+  <section class="panel help-section">
     <h2>Categories</h2>
     <p>Categories are optional folders. You can type a new one or pick an existing one from the suggestions.</p>
     <pre><code>repos/
@@ -31,7 +33,7 @@
     <p class="muted">GitLab nested groups become folders: <code>repos/group/subgroup/repo</code>.</p>
   </section>
 
-  <section class="card help-section">
+  <section class="panel help-section">
     <h2>Checks and status</h2>
     <p>Each repository is checked every <strong>15 minutes</strong> by default. Change <code>REPOHERDER_CHECK_INTERVAL</code> in <code>.env</code> to adjust it, then restart the container.</p>
     <p>Last commit and last synced timestamps are shown in your browser's local timezone.</p>
@@ -46,14 +48,14 @@
     </dl>
   </section>
 
-  <section class="card help-section">
+  <section class="panel help-section">
     <h2>Search, sorting and compact view</h2>
     <p>Use the search box to match a category, owner, repository name, path or status.</p>
     <p>Use <strong>Sort</strong> to order by category, owner, repository name, status, last check or last update.</p>
-    <p><strong>Compact</strong> tightens the cards and hides the path, which is useful when you have a long list. Sort and view choices are remembered in your browser.</p>
+    <p><strong>Compact</strong> tightens the rows and hides the path and commit, which is useful when you have a long list. Sort and view choices are remembered in your browser.</p>
   </section>
 
-  <section class="card help-section">
+  <section class="panel help-section">
     <h2>Actions</h2>
     <ul>
       <li><strong>Download icon</strong> saves the last synced commit as a ZIP archive.</li>
@@ -63,19 +65,19 @@
     </ul>
   </section>
 
-  <section class="card help-section">
+  <section class="panel help-section">
     <h2>Change password</h2>
     <p>Use <strong>Change password</strong> in the header. The current password is required, and all other sessions are signed out.</p>
   </section>
 
-  <section class="card help-section">
+  <section class="panel help-section">
     <h2>Storage</h2>
     <p>State lives in <code>data/</code>. Checkouts live in <code>repos/</code> by default.</p>
     <p class="muted">To use a folder from your machine, paste its full path into <code>.env</code> as <code>REPOHERDER_HOST_PATH_1</code> (up to <code>_5</code>), then run <code>docker compose up -d</code>. In the Add form, tick <strong>Use a custom directory</strong>, choose the mounted location, and optionally pick a subfolder.</p>
     <p class="muted">Only mounted folders are available to the picker. Five slots are predeclared because Compose cannot create mounts from a list. For a sixth, add a volume in <code>docker-compose.yml</code> and add <code>/external/6</code> to <code>REPOHERDER_ROOTS</code>. See the README.</p>
   </section>
 
-  <section class="card help-section">
+  <section class="panel help-section">
     <h2>Private repositories</h2>
     <p>Put a token in <code>.env</code> for each host you use, then restart the container. Public repositories do not need a token.</p>
     <pre><code>REPOHERDER_GITHUB_TOKEN=...

@@ -981,8 +981,8 @@ func TestHelpPageAndHeaderLink(t *testing.T) {
 	if !strings.Contains(dashboard, "Change password") {
 		t.Fatal("dashboard does not link to the password page")
 	}
-	if !strings.Contains(dashboard, "keeps it up to date") {
-		t.Fatal("hero copy was not shortened")
+	if !strings.Contains(dashboard, "Herd overview") {
+		t.Fatal("dashboard overview is missing")
 	}
 
 	status, body := env.get(t, "/help")
@@ -1216,7 +1216,7 @@ func TestDashboardSearch(t *testing.T) {
 	}
 
 	_, body = env.get(t, "/?q=does-not-exist")
-	if !strings.Contains(body, "No repositories match") {
+	if !strings.Contains(body, "No matches for") {
 		t.Fatal("empty search state is missing")
 	}
 
@@ -1422,7 +1422,7 @@ func TestDownloadButton(t *testing.T) {
 	if !strings.Contains(body, "/repos/"+repo.ID+"/download") {
 		t.Fatal("download link is missing")
 	}
-	if !strings.Contains(body, `class="repo-download"`) || !strings.Contains(body, `aria-label="Download ZIP"`) {
+	if !strings.Contains(body, "repo-download") || !strings.Contains(body, `aria-label="Download ZIP"`) {
 		t.Fatal("download link is not an accessible icon")
 	}
 }

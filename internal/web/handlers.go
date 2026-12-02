@@ -190,6 +190,8 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	data.View = view
 	data.Compact = view == viewCompact
 	data.Query = query
+	data.Stats = summarizeRepos(allRepos)
+	data.RecentRepos = recentRepos(allRepos, 4)
 	s.render(w, "index.html", http.StatusOK, data)
 }
 

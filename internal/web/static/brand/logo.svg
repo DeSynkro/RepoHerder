@@ -1,8 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="RepoHerder logo">
-  <rect width="512" height="512" rx="112" fill="#1f6f4a"/>
-  <path d="M120 344c64-120 208-144 272-56" fill="none" stroke="#f5f3ed" stroke-width="28" stroke-linecap="round"/>
-  <circle cx="152" cy="200" r="40" fill="#f5f3ed"/>
-  <circle cx="264" cy="160" r="40" fill="#f5f3ed"/>
-  <circle cx="376" cy="216" r="40" fill="#f5f3ed"/>
-  <path d="M152 240v40M264 200v40M376 256v40" stroke="#f5f3ed" stroke-width="24" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="RepoHerder logo">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#4397E8"/>
+    <stop offset="1" stop-color="#2A6FBE"/>
+  </linearGradient>
+  <clipPath id="headClip">
+    <path d="M196 178 C246 150 306 156 342 190 C358 206 366 226 382 238 C408 254 436 266 442 286 C448 306 430 322 408 320 C386 318 366 306 352 292 C338 316 304 332 270 328 C228 324 192 296 182 256 C174 222 180 192 196 178 Z"/>
+  </clipPath>
+</defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="270" cy="244" r="176" fill="#ffffff" opacity="0.06"/>
+
+  <path d="M310 420 L310 400 L360 400 L376 417 L450 417 C460 417 468 425 468 435 L468 470 C468 480 460 488 450 488 L326 488 C316 488 308 480 308 470 Z"
+        fill="#F2B45A" stroke="#172A46" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M340 446 H438" stroke="#172A46" stroke-width="10" stroke-linecap="round" opacity="0.65"/>
+  <path d="M340 466 H404" stroke="#172A46" stroke-width="10" stroke-linecap="round" opacity="0.35"/>
+
+  <path d="M224 316 C258 340 302 348 338 338 L350 392 C304 410 248 400 204 368 Z"
+        fill="#FFF8EC" stroke="#172A46" stroke-width="10" stroke-linejoin="round"/>
+
+  <path d="M214 332 C252 354 296 362 336 350 L342 382 C298 398 246 388 200 360 Z"
+        fill="#F2B45A" stroke="#172A46" stroke-width="10" stroke-linejoin="round"/>
+
+  <path d="M196 178 C246 150 306 156 342 190 C358 206 366 226 382 238 C408 254 436 266 442 286 C448 306 430 322 408 320 C386 318 366 306 352 292 C338 316 304 332 270 328 C228 324 192 296 182 256 C174 222 180 192 196 178 Z"
+        fill="#FFF8EC" stroke="#172A46" stroke-width="10" stroke-linejoin="round"/>
+
+  <g clip-path="url(#headClip)">
+  <path d="M196 170 C242 148 294 160 322 184 C338 198 338 214 324 224 C306 238 278 234 256 218 C234 202 208 186 196 170 Z"
+        fill="#2F7FD3"/>
+  </g>
+
+  <path d="M212 168 C178 176 154 214 154 252 C154 286 170 310 194 314 C210 316 220 306 216 290 C208 256 216 214 232 188 C238 178 228 164 212 168 Z"
+        fill="#2F7FD3" stroke="#172A46" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M196 198 C180 212 172 234 172 256 C172 274 178 290 188 298"
+        fill="none" stroke="#7CBCF4" stroke-width="8" stroke-linecap="round" opacity="0.8"/>
+
+  <path d="M424 276 C436 272 450 280 452 292 C454 306 442 316 428 312 C416 308 410 298 412 288 Z"
+        fill="#172A46"/>
+
+  <circle cx="342" cy="242" r="14" fill="#172A46"/>
+  <circle cx="337" cy="237" r="4" fill="#fff"/>
+
+  <path d="M420 314 C412 330 394 336 378 330" fill="none" stroke="#172A46" stroke-width="8" stroke-linecap="round"/>
+
+  <circle cx="262" cy="370" r="12" fill="#FFF8EC" stroke="#172A46" stroke-width="7"/>
+
 </svg>

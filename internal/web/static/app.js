@@ -41,7 +41,7 @@
       const suffix = hours >= 12 ? "PM" : "AM";
       element.textContent =
         `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
-        `${pad(displayHour)}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${suffix}`;
+        `${pad(displayHour)}:${pad(date.getMinutes())} ${suffix}`;
     }
   }
 

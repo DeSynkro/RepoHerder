@@ -2,65 +2,58 @@
 {{if .Repos}}
 <ul class="repo-list{{if .Compact}} repo-list-compact{{end}}">
   {{range .Repos}}
-  <li class="repo-card">
-    <div class="repo-top">
+  <li class="repo-row">
+    <div class="repo-identity">
       <div class="repo-name">
         {{if .Category}}<span class="repo-category">{{.Category}}</span>{{end}}
         {{if and .Host (ne .Host "github.com")}}<span class="repo-host">{{.Host}}</span>{{end}}
         <a href="{{.URL}}" target="_blank" rel="noreferrer noopener">{{.Owner}}/{{.Name}}</a>
-        {{if .Paused}}
-        <span class="status status-paused">Paused</span>
-        {{else}}
-        <span class="status {{statusClass .Status}}">{{statusLabel .Status}}</span>
-        {{end}}
       </div>
-      <span class="repo-branch">{{if .Branch}}{{.Branch}}{{else}}default{{end}}</span>
+      <div class="repo-meta">
+        <span class="repo-branch">{{if .Branch}}{{.Branch}}{{else}}default{{end}}</span>
+        <span>Last check {{if .LastCheckedAt.IsZero}}never{{else}}{{timeAgo .LastCheckedAt}}{{end}}</span>
+        <span>Last synced {{if .LastUpdatedAt.IsZero}}never{{else}}<time datetime="{{isoTime .LastUpdatedAt}}">{{formatTime .LastUpdatedAt}}</time>{{end}}</span>
+        <span class="repo-commit">Last commit {{if .LastCommit}}<code class="commit-value">{{shortCommit .LastCommit}}{{if not .LastCommitAt.IsZero}} · <time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}</code>{{else}}—{{end}}</span>
+        <span class="repo-path"><code>{{.Path}}</code></span>
+      </div>
     </div>
 
-    <dl class="repo-meta">
-      <div><dt>Last check</dt><dd>{{if .LastCheckedAt.IsZero}}never{{else}}{{timeAgo .LastCheckedAt}}{{end}}</dd></div>
-      <div>
-        <dt>Last commit</dt>
-        <dd>
-          {{if .LastCommit}}<code class="commit-value">{{shortCommit .LastCommit}}{{if not (.LastCommitAt.IsZero)}} - <time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}</code>{{else}}—{{end}}
-        </dd>
-      </div>
-      <div>
-        <dt>Last synced</dt>
-        <dd>{{if .LastUpdatedAt.IsZero}}never{{else}}<time datetime="{{isoTime .LastUpdatedAt}}">{{formatTime .LastUpdatedAt}}</time>{{end}}</dd>
-      </div>
-      <div><dt>Path</dt><dd><code class="path">{{.Path}}</code></dd></div>
-    </dl>
-
-    {{if .Message}}<p class="repo-message">{{.Message}}</p>{{end}}
+    <div class="repo-state">
+      {{if .Paused}}
+      <span class="status status-paused">Paused</span>
+      {{else}}
+      <span class="status {{statusClass .Status}}">{{statusLabel .Status}}</span>
+      {{end}}
+    </div>
 
     <div class="repo-actions">
       <form method="post" action="/repos/{{.ID}}/sync">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
-        <button class="button button-small" type="submit">Sync now</button>
+        <button class="icon-button" type="submit" title="Sync now" aria-label="Sync now">{{template "icon-sync"}}</button>
       </form>
       <form method="post" action="/repos/{{.ID}}/pause">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
-        <button class="button button-small button-quiet" type="submit">{{if .Paused}}Resume{{else}}Pause{{end}}</button>
+        <button class="icon-button" type="submit" title="{{if .Paused}}Resume{{else}}Pause{{end}}" aria-label="{{if .Paused}}Resume{{else}}Pause{{end}}">
+          {{if .Paused}}{{template "icon-play"}}{{else}}{{template "icon-pause"}}{{end}}
+        </button>
       </form>
-      <a class="button button-small button-danger-quiet" href="/repos/{{.ID}}/delete">Remove</a>
-      <a class="repo-download" href="/repos/{{.ID}}/download" title="Download ZIP" aria-label="Download ZIP">
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </a>
+      <a class="icon-button repo-download" href="/repos/{{.ID}}/download" title="Download ZIP" aria-label="Download ZIP">{{template "icon-download"}}</a>
+      <a class="icon-button icon-danger" href="/repos/{{.ID}}/delete" title="Remove" aria-label="Remove">{{template "icon-trash"}}</a>
     </div>
+
+    {{if .Message}}<p class="repo-message">{{.Message}}</p>{{end}}
   </li>
   {{end}}
 </ul>
 {{else}}
 <div class="empty">
+  <img src="/static/brand/icon.svg" alt="" width="56" height="56">
   {{if .Query}}
-  <p>No repositories match “{{.Query}}”.</p>
-  <p>Try a different owner, repository name or category.</p>
+  <h3>No matches for “{{.Query}}”</h3>
+  <p>Try a different owner, repository name, host or category.</p>
   {{else}}
-  <p>No repositories yet.</p>
-  <p>Paste a repository link above to get started.</p>
+  <h3>The yard is empty</h3>
+  <p>Paste a repository link in the add panel above. RepoHerder will fetch it and keep it fresh.</p>
   {{end}}
 </div>
 {{end}}

@@ -1,13 +1,20 @@
 {{define "content"}}
-<section class="hero help-hero">
-  <p class="eyebrow">Settings</p>
-  <h1>Repository hosts.</h1>
-  <p class="lede">GitHub, GitLab and Codeberg are built in. Add a self-hosted server if you trust it.</p>
-</section>
+<div class="page-head">
+  <div>
+    <p class="page-kicker">Settings</p>
+    <h1>Repository hosts</h1>
+    <p class="page-sub">GitHub, GitLab and Codeberg are built in. Add a self-hosted server if you trust it.</p>
+  </div>
+</div>
 
-<div class="help-grid">
-  <section class="card help-section">
-    <h2>Add a host</h2>
+<div class="host-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Add a host</h2>
+        <p>A hostname with an optional port</p>
+      </div>
+    </div>
     <form method="post" action="/hosts" class="host-form">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <div class="field">
@@ -20,42 +27,48 @@
         <span>I trust this host and understand RepoHerder will clone code from it.</span>
       </label>
       <p class="host-warning">Only add a server you control or trust. A host on your network can also be used to probe internal services. Do not add link shorteners, paste sites or anything you would not clone from directly.</p>
-      <button class="button button-primary" type="submit">Add host</button>
+      <button class="button button-primary" type="submit">{{template "icon-plus"}}Add host</button>
     </form>
-    <p class="muted">Private repositories on a custom host need <code>REPOHERDER_HOST_TOKENS</code> in <code>.env</code>. LAN and loopback hosts also need <code>REPOHERDER_ALLOW_PRIVATE_HOSTS=true</code>.</p>
+    <p class="hint host-note">Private repositories on a custom host need <code>REPOHERDER_HOST_TOKENS</code> in <code>.env</code>. LAN and loopback hosts also need <code>REPOHERDER_ALLOW_PRIVATE_HOSTS=true</code>.</p>
   </section>
 
-  <section class="card help-section">
-    <h2>Built in</h2>
-    <ul class="host-list">
-      {{range .BuiltInHosts}}<li><code>{{.}}</code><span class="host-source">always allowed</span></li>{{end}}
-    </ul>
+  <section class="panel">
+    <div class="host-section">
+      <h2>Built in</h2>
+      <ul class="host-list">
+        {{range .BuiltInHosts}}<li><code>{{.}}</code><span class="host-source">always allowed</span></li>{{end}}
+      </ul>
+    </div>
 
     {{if .EnvHosts}}
-    <h2>From the environment</h2>
-    <ul class="host-list">
-      {{range .EnvHosts}}<li><code>{{.}}</code><span class="host-source">REPOHERDER_ALLOWED_HOSTS</span></li>{{end}}
-    </ul>
+    <div class="host-section">
+      <h2>From the environment</h2>
+      <ul class="host-list">
+        {{range .EnvHosts}}<li><code>{{.}}</code><span class="host-source">REPOHERDER_ALLOWED_HOSTS</span></li>{{end}}
+      </ul>
+    </div>
     {{end}}
 
-    <h2>Added here</h2>
-    {{if .CustomHosts}}
-    <ul class="host-list">
-      {{range .CustomHosts}}
-      <li>
-        <code>{{.}}</code>
-        <form method="post" action="/hosts/remove">
-          <input type="hidden" name="csrf" value="{{$.CSRF}}">
-          <input type="hidden" name="host" value="{{.}}">
-          <button class="button button-small button-danger-quiet" type="submit">Remove</button>
-        </form>
-      </li>
+    <div class="host-section">
+      <h2>Added here</h2>
+      {{if .CustomHosts}}
+      <ul class="host-list">
+        {{range .CustomHosts}}
+        <li>
+          <code>{{.}}</code>
+          <form method="post" action="/hosts/remove">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <input type="hidden" name="host" value="{{.}}">
+            <button class="button button-danger-quiet button-small" type="submit">Remove</button>
+          </form>
+        </li>
+        {{end}}
+      </ul>
+      <p class="muted">Removing a host only stops new repositories from being added. Existing repositories on it keep syncing.</p>
+      {{else}}
+      <p class="muted">No custom hosts yet.</p>
       {{end}}
-    </ul>
-    <p class="muted">Removing a host only stops new repositories from being added. Existing repositories on it keep syncing.</p>
-    {{else}}
-    <p class="muted">No custom hosts yet.</p>
-    {{end}}
+    </div>
   </section>
 </div>
 {{end}}

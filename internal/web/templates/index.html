@@ -1,115 +1,191 @@
 {{define "content"}}
-<section class="hero">
-  <p class="eyebrow">Self-hosted repository keeper</p>
-  <h1>Your repos, kept fresh.</h1>
-  <p class="lede">Paste a repository link. RepoHerder clones it and keeps it up to date.</p>
+<div class="page-head">
+  <div>
+    <p class="page-kicker">Herd overview</p>
+    <h1>Repositories</h1>
+    <p class="page-sub">{{.Stats.Total}} tracked · {{.Stats.Healthy}} up to date · last check {{if .Stats.LastChecked.IsZero}}never{{else}}{{timeAgo .Stats.LastChecked}}{{end}}</p>
+  </div>
+</div>
+
+<section class="stat-row" aria-label="Repository overview">
+  <article class="stat">
+    <p class="stat-label">Tracked</p>
+    <p class="stat-value">{{.Stats.Total}}</p>
+    <p class="stat-note">{{.Stats.Hosts}} hosts</p>
+  </article>
+  <article class="stat">
+    <p class="stat-label">Up to date</p>
+    <p class="stat-value">{{.Stats.Healthy}}</p>
+    <p class="stat-note">{{.Stats.Healthy}} of {{.Stats.Total}} clean</p>
+  </article>
+  <article class="stat">
+    <p class="stat-label">Needs a look</p>
+    <p class="stat-value{{if .Stats.Attention}} warn{{end}}">{{.Stats.Attention}}</p>
+    <p class="stat-note">{{if .Stats.Attention}}Fetch or resolve these{{else}}All clear{{end}}</p>
+  </article>
+  <article class="stat">
+    <p class="stat-label">Paused</p>
+    <p class="stat-value">{{.Stats.Paused}}</p>
+    <p class="stat-note">{{if .Stats.Paused}}Checks are off{{else}}None paused{{end}}</p>
+  </article>
 </section>
 
-<section class="card add-card">
-  <div class="card-heading">
+<section class="panel add-panel" id="add-repository">
+  <div class="panel-head">
     <div>
       <h2>Add a repository</h2>
-      <p>HTTPS links from GitHub, GitLab or Codeberg. Private repositories use the token for that host in your environment.</p>
+      <p>Paste an HTTPS link from GitHub, GitLab or Codeberg. <a href="/hosts">Manage hosts</a></p>
     </div>
   </div>
 
   <form method="post" action="/repos" class="add-form">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <div class="field field-grow">
-      <label for="repo-url">Repository URL</label>
-      <input id="repo-url" name="url" type="url" placeholder="https://github.com/owner/repo" autocomplete="url" required>
-    </div>
-    <div class="field">
-      <label for="repo-branch">Branch <span class="optional">optional</span></label>
-      <input id="repo-branch" name="branch" type="text" placeholder="default">
-    </div>
-    <div class="field">
-      <label for="repo-category">
-        Category <span class="optional">optional</span>
-        <span class="tooltip" title="Optional folder between the clone root and the owner. Example: Tools/owner/repo.">?</span>
-      </label>
-      <input id="repo-category" name="category" type="text" list="category-list" placeholder="Uncategorized" maxlength="64">
-      <datalist id="category-list">{{range .Categories}}<option value="{{.}}"></option>{{end}}</datalist>
-    </div>
-    <button class="button button-primary add-button" type="submit">Add repository</button>
-
-    <label class="checkbox-row add-host">
-      <input type="checkbox" name="include_host" value="yes">
-      <span>Include host folder <span class="muted">(e.g. <code>repos/gitlab.com/owner/repo</code>)</span></span>
-    </label>
-
-    <label class="checkbox-row add-flat">
-      <input type="checkbox" name="flat" value="yes">
-      <span>Use repository name only <span class="muted">(skip the owner folder)</span></span>
-    </label>
-
-    <label class="checkbox-row add-custom">
-      <input type="checkbox" id="custom-dir" name="custom_dir" value="yes">
-      <span>Use a custom directory</span>
-    </label>
-
-    <div id="custom-dir-fields" class="custom-dir-fields">
+    <div class="add-grid">
+      <div class="field field-url">
+        <label for="repo-url">Repository URL</label>
+        <input id="repo-url" name="url" type="url" placeholder="https://github.com/owner/repo" autocomplete="url" required>
+      </div>
       <div class="field">
-        <label for="repo-root">Mounted location</label>
-        <select id="repo-root" name="root">
-          {{range .Roots}}<option value="{{.Path}}" {{if eq .Path $.DefaultRoot}}selected{{end}}>{{if .Label}}{{.Label}}{{else}}{{.Path}}{{end}}</option>{{end}}
-        </select>
+        <label for="repo-branch">Branch <span class="optional">optional</span></label>
+        <input id="repo-branch" name="branch" type="text" placeholder="Default branch">
       </div>
-      <div class="field field-grow">
-        <label for="repo-subdir">Subfolder <span class="optional">optional</span></label>
-        <input id="repo-subdir" name="subdir" type="text" list="folder-list" placeholder="MyGame" maxlength="255" autocomplete="off">
-        <datalist id="folder-list"></datalist>
-        <span class="field-note">Pick an existing folder or type a relative path.</span>
+      <div class="field">
+        <label for="repo-category">
+          Category <span class="optional">optional</span>
+          <span class="tooltip" title="Optional folder between the clone root and the owner. Example: Tools/owner/repo.">?</span>
+        </label>
+        <input id="repo-category" name="category" type="text" list="category-list" placeholder="Uncategorized" maxlength="64">
+        <datalist id="category-list">{{range .Categories}}<option value="{{.}}"></option>{{end}}</datalist>
       </div>
-      <p class="hint custom-hint">
-        Only folders mounted into RepoHerder are available. Add one by setting
-        <code>REPOHERDER_HOST_PATH_1</code> (up to <code>_5</code>) in
-        <code>.env</code>, then run <code>docker compose up -d</code>.
-      </p>
+      <button class="button button-primary add-button" type="submit">Add repository</button>
     </div>
+
+    <details class="add-advanced">
+      <summary>More options</summary>
+      <div class="advanced-options">
+        <label class="checkbox-row add-host">
+          <input type="checkbox" name="include_host" value="yes">
+          <span>Include host folder <span class="muted">(e.g. <code>repos/gitlab.com/owner/repo</code>)</span></span>
+        </label>
+        <label class="checkbox-row add-flat">
+          <input type="checkbox" name="flat" value="yes">
+          <span>Use repository name only <span class="muted">(skip the owner folder)</span></span>
+        </label>
+        <label class="checkbox-row add-custom">
+          <input type="checkbox" id="custom-dir" name="custom_dir" value="yes">
+          <span>Use a custom directory</span>
+        </label>
+      </div>
+
+      <div id="custom-dir-fields" class="custom-dir-fields">
+        <div class="field">
+          <label for="repo-root">Mounted location</label>
+          <select id="repo-root" name="root">
+            {{range .Roots}}<option value="{{.Path}}" {{if eq .Path $.DefaultRoot}}selected{{end}}>{{if .Label}}{{.Label}}{{else}}{{.Path}}{{end}}</option>{{end}}
+          </select>
+        </div>
+        <div class="field field-grow">
+          <label for="repo-subdir">Subfolder <span class="optional">optional</span></label>
+          <input id="repo-subdir" name="subdir" type="text" list="folder-list" placeholder="MyGame" maxlength="255" autocomplete="off">
+          <datalist id="folder-list"></datalist>
+          <span class="field-note">Pick an existing folder or type a relative path.</span>
+        </div>
+        <p class="hint custom-hint">
+          Only folders mounted into RepoHerder are available. Add one by setting
+          <code>REPOHERDER_HOST_PATH_1</code> (up to <code>_5</code>) in
+          <code>.env</code>, then run <code>docker compose up -d</code>.
+        </p>
+      </div>
+    </details>
+
+    <p class="hint">By default, checkouts are saved under <code>./repos</code> in this project. No configuration is needed.</p>
   </form>
-
-  <p class="hint">By default, checkouts are saved under <code>./repos</code> in this project. No configuration is needed.</p>
 </section>
 
-<section class="repos">
-  <div class="section-heading">
-    <div>
-      <h2>Repositories</h2>
-      <p class="check-note">Checks every {{.CheckInterval}}</p>
+<div class="dashboard-grid">
+  <section class="panel repos-panel">
+    <div class="panel-head repo-panel-head">
+      <div>
+        <h2>Repositories</h2>
+        <p class="check-note">Checks every {{.CheckInterval}}</p>
+      </div>
+      <div class="panel-actions">
+        <span class="count" id="repo-count">{{len .Repos}}</span>
+        <a class="button button-quiet button-small" id="refresh-repos" href="/">Refresh</a>
+      </div>
     </div>
-    <div class="section-tools">
-      <form method="post" action="/repos/sync-all" class="inline-form">
-        <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button class="button button-small" type="submit">Sync all</button>
+
+    <div class="repo-toolbar">
+      <form method="get" action="/" class="sort-form">
+        <label for="sort">Sort</label>
+        <select id="sort" name="sort">
+          <option value="category" {{if eq .Sort "category"}}selected{{end}}>Category</option>
+          <option value="owner" {{if eq .Sort "owner"}}selected{{end}}>Owner</option>
+          <option value="name" {{if eq .Sort "name"}}selected{{end}}>Name</option>
+          <option value="status" {{if eq .Sort "status"}}selected{{end}}>Status</option>
+          <option value="checked" {{if eq .Sort "checked"}}selected{{end}}>Last check</option>
+          <option value="updated" {{if eq .Sort "updated"}}selected{{end}}>Last sync</option>
+        </select>
+        <input id="repo-search" class="search-input" name="q" type="search" value="{{.Query}}" placeholder="Search repositories" aria-label="Search repositories" autocomplete="off">
       </form>
-      <span class="count" id="repo-count">{{len .Repos}}</span>
-      <a class="button button-quiet" id="refresh-repos" href="/">Refresh</a>
+
+      <div class="view-toggle" role="group" aria-label="Repository view">
+        <a class="button button-small {{if not .Compact}}button-primary{{end}}" data-view="comfortable" href="/?sort={{.Sort}}&view=comfortable{{if .Query}}&q={{urlquery .Query}}{{end}}">Comfortable</a>
+        <a class="button button-small {{if .Compact}}button-primary{{end}}" data-view="compact" href="/?sort={{.Sort}}&view=compact{{if .Query}}&q={{urlquery .Query}}{{end}}">Compact</a>
+      </div>
     </div>
-  </div>
 
-  <div class="repo-toolbar">
-    <form method="get" action="/" class="sort-form">
-      <label for="sort">Sort</label>
-      <select id="sort" name="sort">
-        <option value="category" {{if eq .Sort "category"}}selected{{end}}>Category</option>
-        <option value="owner" {{if eq .Sort "owner"}}selected{{end}}>Owner</option>
-        <option value="name" {{if eq .Sort "name"}}selected{{end}}>Repository name</option>
-        <option value="status" {{if eq .Sort "status"}}selected{{end}}>Status</option>
-        <option value="checked" {{if eq .Sort "checked"}}selected{{end}}>Last checked</option>
-        <option value="updated" {{if eq .Sort "updated"}}selected{{end}}>Last updated</option>
-      </select>
-      <input type="hidden" name="view" value="{{.View}}">
-      <button class="button button-small" type="submit">Apply</button>
-      <input id="repo-search" class="search-input" name="q" type="search" value="{{.Query}}" placeholder="Search repositories" aria-label="Search repositories" autocomplete="off">
-    </form>
+    <div id="repo-list" data-sort="{{.Sort}}" data-view="{{.View}}" data-query="{{.Query}}">{{template "repoList" .}}</div>
+  </section>
 
-    <div class="view-toggle" role="group" aria-label="Repository view">
-      <a class="button button-small {{if not .Compact}}button-primary{{end}}" data-view="comfortable" href="/?sort={{.Sort}}&view=comfortable{{if .Query}}&q={{urlquery .Query}}{{end}}">Comfortable</a>
-      <a class="button button-small {{if .Compact}}button-primary{{end}}" data-view="compact" href="/?sort={{.Sort}}&view=compact{{if .Query}}&q={{urlquery .Query}}{{end}}">Compact</a>
-    </div>
-  </div>
+  <aside class="side-stack">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Herd health</h2>
+          <p>Status across every tracked repository</p>
+        </div>
+        <span class="panel-note">{{.Stats.Healthy}}/{{.Stats.Total}} clean</span>
+      </div>
+      <ul class="health-list">
+        {{range .Stats.Segments}}
+        <li>
+          <div class="health-top">
+            <span class="status-dot {{.Tone}}"></span>
+            <span class="health-label">{{.Label}}</span>
+            <span class="health-count">{{.Count}}</span>
+          </div>
+          <progress class="health-bar {{.Tone}}" value="{{.Count}}" max="{{if $.Stats.Total}}{{$.Stats.Total}}{{else}}1{{end}}">{{.Count}}</progress>
+        </li>
+        {{end}}
+      </ul>
+    </section>
 
-  <div id="repo-list" data-sort="{{.Sort}}" data-view="{{.View}}" data-query="{{.Query}}">{{template "repoList" .}}</div>
-</section>
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Recently updated</h2>
+          <p>The latest successful syncs</p>
+        </div>
+      </div>
+      {{if .RecentRepos}}
+      <ul class="recent-list">
+        {{range .RecentRepos}}
+        <li>
+          <a href="{{.URL}}" target="_blank" rel="noreferrer noopener">{{.Owner}}/{{.Name}}</a>
+          <span class="recent-time">{{timeAgo .LastUpdatedAt}}</span>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="side-empty">Nothing synced yet.</p>
+      {{end}}
+    </section>
+
+    <section class="panel side-note">
+      <h2>Storage</h2>
+      <p>Checkouts live under <code>./repos</code> by default. <a href="/help">How it works</a></p>
+    </section>
+  </aside>
+</div>
 {{end}}
