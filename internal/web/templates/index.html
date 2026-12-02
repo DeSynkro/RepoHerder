@@ -48,7 +48,7 @@
     <h2>Repositories</h2>
     <div class="section-tools">
       <span class="count" id="repo-count">{{len .Repos}}</span>
-      <a class="button button-quiet" href="/">Refresh</a>
+      <a class="button button-quiet" id="refresh-repos" href="/">Refresh</a>
     </div>
   </div>
 
@@ -68,11 +68,11 @@
     </form>
 
     <div class="view-toggle" role="group" aria-label="Repository view">
-      <a class="button button-small {{if not .Compact}}button-primary{{end}}" href="/?sort={{.Sort}}&view=comfortable">Comfortable</a>
-      <a class="button button-small {{if .Compact}}button-primary{{end}}" href="/?sort={{.Sort}}&view=compact">Compact</a>
+      <a class="button button-small {{if not .Compact}}button-primary{{end}}" data-view="comfortable" href="/?sort={{.Sort}}&view=comfortable">Comfortable</a>
+      <a class="button button-small {{if .Compact}}button-primary{{end}}" data-view="compact" href="/?sort={{.Sort}}&view=compact">Compact</a>
     </div>
   </div>
 
-  <div id="repo-list">{{template "repoList" .}}</div>
+  <div id="repo-list" data-sort="{{.Sort}}" data-view="{{.View}}">{{template "repoList" .}}</div>
 </section>
 {{end}}

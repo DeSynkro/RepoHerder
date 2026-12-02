@@ -211,6 +211,7 @@ func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sortMode, view := s.repoPrefs(r)
+	s.saveRepoPrefs(w, r)
 	repos := s.store.Repos()
 	sortRepos(repos, sortMode)
 

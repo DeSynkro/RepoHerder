@@ -678,6 +678,26 @@ func TestDashboardSortAndCompactPreferences(t *testing.T) {
 	}
 }
 
+func TestRepoFragmentSavesPreferences(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	env.addRepo(t, "Tools")
+
+	response, err := env.client.Get(env.server.URL + "/api/repos?sort=name&view=compact")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, "repo-list-compact") {
+		t.Fatal("API query did not save the compact view")
+	}
+	if !strings.Contains(body, `value="name" selected`) {
+		t.Fatal("API query did not save the name sort")
+	}
+}
+
 func TestRepoFragmentRequiresAuth(t *testing.T) {
 	env := newTestEnv(t)
 	response, err := env.client.Get(env.server.URL + "/api/repos")

@@ -1,6 +1,6 @@
-// RepoHerder's only JavaScript. It refreshes the repository list in place so
-// clone status and newly added repositories appear without a full page load.
-// Every action still works with JavaScript disabled.
+// RepoHerder's only JavaScript. It refreshes the repository list in place and
+// applies sort/view changes without reloading the page. Every control still
+// works with JavaScript disabled.
 (() => {
   const list = document.getElementById("repo-list");
   const count = document.getElementById("repo-count");
@@ -8,16 +8,52 @@
     return;
   }
 
-  let timer = null;
-  let lastHTML = list.innerHTML;
+  const sortForm = document.querySelector(".sort-form");
+  const sortSelect = document.getElementById("sort");
+  const refreshLink = document.getElementById("refresh-repos");
+  const viewLinks = Array.from(document.querySelectorAll(".view-toggle a"));
 
-  async function refresh() {
+  let timer = null;
+  let requestID = 0;
+  let lastHTML = list.innerHTML;
+  let currentSort = list.dataset.sort || "category";
+  let currentView = list.dataset.view || "comfortable";
+
+  function updateURL(sort, view) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("sort", sort);
+    url.searchParams.set("view", view);
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }
+
+  function updateControls(sort, view) {
+    if (sortSelect) {
+      sortSelect.value = sort;
+    }
+    for (const link of viewLinks) {
+      const active = link.dataset.view === view;
+      link.classList.toggle("button-primary", active);
+      const url = new URL(link.href, window.location.origin);
+      url.searchParams.set("sort", sort);
+      url.searchParams.set("view", link.dataset.view);
+      link.href = url.pathname + url.search;
+    }
+    list.dataset.sort = sort;
+    list.dataset.view = view;
+  }
+
+  async function load(sort, view, updateControlsAndURL) {
     if (document.hidden) {
       return;
     }
 
+    const id = ++requestID;
     try {
-      const response = await fetch("/api/repos" + window.location.search, {
+      const url = new URL("/api/repos", window.location.origin);
+      url.searchParams.set("sort", sort);
+      url.searchParams.set("view", view);
+
+      const response = await fetch(url, {
         headers: { Accept: "application/json" },
         cache: "no-store",
       });
@@ -31,10 +67,20 @@
       }
 
       const data = await response.json();
+      if (id !== requestID) {
+        return;
+      }
+
+      currentSort = sort;
+      currentView = view;
       count.textContent = data.count;
       if (data.html !== lastHTML) {
         list.innerHTML = data.html;
         lastHTML = data.html;
+      }
+      if (updateControlsAndURL) {
+        updateControls(sort, view);
+        updateURL(sort, view);
       }
     } catch (_) {
       // A temporary network error is not worth interrupting the page.
@@ -43,7 +89,7 @@
 
   function start() {
     if (!timer) {
-      timer = window.setInterval(refresh, 5000);
+      timer = window.setInterval(() => load(currentSort, currentView, false), 5000);
     }
   }
 
@@ -54,11 +100,34 @@
     }
   }
 
+  if (sortForm) {
+    sortForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const sort = sortSelect ? sortSelect.value : currentSort;
+      load(sort, currentView, true);
+    });
+  }
+
+  if (refreshLink) {
+    refreshLink.addEventListener("click", (event) => {
+      event.preventDefault();
+      load(currentSort, currentView, false);
+    });
+  }
+
+  for (const link of viewLinks) {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const sort = sortSelect ? sortSelect.value : currentSort;
+      load(sort, link.dataset.view, true);
+    });
+  }
+
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       stop();
     } else {
-      refresh();
+      load(currentSort, currentView, false);
       start();
     }
   });
