@@ -25,6 +25,7 @@
     {{if .Message}}<p class="repo-message">{{.Message}}</p>{{end}}
 
     <div class="repo-actions">
+      <a class="button button-small button-quiet" href="/repos/{{.ID}}/download" title="Download the last synced commit as a ZIP">Download</a>
       <form method="post" action="/repos/{{.ID}}/sync">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <button class="button button-small" type="submit">Sync now</button>

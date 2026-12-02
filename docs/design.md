@@ -190,7 +190,8 @@ instead of silently starting empty.
   comfortable or compact list. Both preferences are stored in a browser cookie.
 - Change the admin password; a successful change rotates every session.
 - Add form: URL, optional branch, optional category, storage root.
-- Actions: sync now, pause/resume, remove from RepoHerder.
+- Actions: download the last synced commit as a ZIP, sync now, pause/resume,
+  remove from RepoHerder.
 - Removing a repository keeps its files by default. The confirmation page has
   an explicit checkbox to delete the local checkout as well.
 - Login, first-run setup and delete confirmation are separate pages.

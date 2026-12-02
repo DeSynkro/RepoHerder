@@ -47,11 +47,40 @@ func (f *fakeSyncer) count() int {
 	return len(f.calls)
 }
 
+type fakeArchiver struct {
+	mu    sync.Mutex
+	calls int
+	path  string
+	data  []byte
+	err   error
+}
+
+func (f *fakeArchiver) ArchiveZip(_ context.Context, path string, output io.Writer) error {
+	f.mu.Lock()
+	f.calls++
+	f.path = path
+	data := f.data
+	err := f.err
+	f.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	_, err = output.Write(data)
+	return err
+}
+
+func (f *fakeArchiver) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
+}
+
 type testEnv struct {
 	server  *httptest.Server
 	client  *http.Client
 	store   *store.Store
 	syncer  *fakeSyncer
+	archive *fakeArchiver
 	cfg     config.Config
 	handler http.Handler
 }
@@ -79,8 +108,9 @@ func newTestEnv(t *testing.T) *testEnv {
 		t.Fatal(err)
 	}
 	syncer := &fakeSyncer{called: make(chan string, 10)}
+	archiver := &fakeArchiver{data: []byte("zipdata")}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := web.New(cfg, st, syncer, logger).Handler()
+	handler := web.New(cfg, st, syncer, archiver, logger).Handler()
 
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
@@ -96,6 +126,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		client:  client,
 		store:   st,
 		syncer:  syncer,
+		archive: archiver,
 		cfg:     cfg,
 		handler: handler,
 	}
@@ -845,6 +876,94 @@ func TestChangePasswordRejectsWrongCurrent(t *testing.T) {
 	}
 	if !web.VerifyPassword(env.store.AdminHash(), oldPassword) {
 		t.Fatal("old password no longer works")
+	}
+}
+
+func TestDownloadButton(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, "/repos/"+repo.ID+"/download") {
+		t.Fatal("download button is missing")
+	}
+}
+
+func TestDownloadRepo(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "Tools")
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := env.client.Get(env.server.URL + "/repos/" + repo.ID + "/download")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("GET download = %d, want 200", response.StatusCode)
+	}
+	if response.Header.Get("Content-Type") != "application/zip" {
+		t.Fatalf("Content-Type = %q, want application/zip", response.Header.Get("Content-Type"))
+	}
+	if !strings.Contains(response.Header.Get("Content-Disposition"), `filename="owner-repo.zip"`) {
+		t.Fatalf("Content-Disposition = %q", response.Header.Get("Content-Disposition"))
+	}
+	if string(body) != "zipdata" {
+		t.Fatalf("body = %q, want zipdata", body)
+	}
+	if env.archive.count() != 1 {
+		t.Fatalf("archive calls = %d, want 1", env.archive.count())
+	}
+	if env.archive.path != repo.Path {
+		t.Fatalf("archive path = %q, want %q", env.archive.path, repo.Path)
+	}
+}
+
+func TestDownloadRequiresAuth(t *testing.T) {
+	env := newTestEnv(t)
+	request := httptest.NewRequest(http.MethodGet, "/repos/abc/download", nil)
+	recorder := httptest.NewRecorder()
+	env.handler.ServeHTTP(recorder, request)
+
+	if recorder.Code != http.StatusSeeOther {
+		t.Fatalf("GET download without login = %d, want 303", recorder.Code)
+	}
+	if location := recorder.Header().Get("Location"); location != "/login" {
+		t.Fatalf("Location = %q, want /login", location)
+	}
+}
+
+func TestDownloadRejectsMismatchedPath(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "Tools")
+
+	outside := t.TempDir()
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.Path = outside
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := env.client.Get(env.server.URL + "/repos/" + repo.ID + "/download")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("GET download = %d, want 403", response.StatusCode)
+	}
+	if env.archive.count() != 0 {
+		t.Fatal("archive was called for a mismatched path")
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -189,6 +190,35 @@ func (r *Runner) FastForward(ctx context.Context, path, branch string) error {
 	}
 	_, err = r.run(ctx, "-C", path, "merge", "--ff-only", "origin/"+branch)
 	return err
+}
+
+// ArchiveZip streams the tracked files at HEAD as a ZIP archive. It uses Git's
+// archive support so the .git directory, untracked files and local changes are
+// not included.
+func (r *Runner) ArchiveZip(ctx context.Context, path string, output io.Writer) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if r.timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, r.timeout)
+		defer cancel()
+	}
+
+	command := exec.CommandContext(ctx, r.gitPath, "-C", path, "archive", "--format=zip", "HEAD")
+	command.Env = r.environment()
+	command.Stdout = output
+
+	var stderr bytes.Buffer
+	command.Stderr = &stderr
+	if err := command.Run(); err != nil {
+		detail := strings.TrimSpace(stderr.String())
+		if detail == "" {
+			return fmt.Errorf("git archive failed: %w", err)
+		}
+		return fmt.Errorf("git archive failed: %w: %s", err, detail)
+	}
+	return nil
 }
 
 // IsWorkTree reports whether path is a git working tree.

@@ -141,6 +141,9 @@ should clone. Public repositories do not need a token.
 - Removing a repository keeps its files unless the operator ticks the explicit
   delete-checkout box. That deletion re-derives the path from the configured
   root and rejects symlinks, mismatched paths and non-directories.
+- ZIP downloads require a login, re-derive the checkout path the same way, and
+  stream `git archive HEAD`. They contain tracked files at the last synced
+  commit, not `.git`, untracked files or uncommitted changes.
 - No automated repair for diverged or force-pushed histories.
 - No upload, file browser or code execution features, by design.
 

@@ -7,6 +7,7 @@ import (
 	"context"
 	"embed"
 	"html/template"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -30,11 +31,17 @@ type Syncer interface {
 	SyncRepo(ctx context.Context, id string) error
 }
 
+// Archiver streams a repository checkout as a ZIP download.
+type Archiver interface {
+	ArchiveZip(ctx context.Context, path string, output io.Writer) error
+}
+
 // Server owns the HTTP routes, templates and login state.
 type Server struct {
 	cfg         config.Config
 	store       *store.Store
 	sync        Syncer
+	archive     Archiver
 	logger      *slog.Logger
 	pages       map[string]*template.Template
 	static      http.Handler
@@ -46,7 +53,7 @@ type Server struct {
 
 // New creates the web server. Templates are compiled at startup so a broken
 // template fails the process instead of one request.
-func New(cfg config.Config, st *store.Store, syncer Syncer, logger *slog.Logger) *Server {
+func New(cfg config.Config, st *store.Store, syncer Syncer, archiver Archiver, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -58,6 +65,7 @@ func New(cfg config.Config, st *store.Store, syncer Syncer, logger *slog.Logger)
 		cfg:         cfg,
 		store:       st,
 		sync:        syncer,
+		archive:     archiver,
 		logger:      logger,
 		pages:       parseTemplates(),
 		static:      http.FileServer(http.FS(staticFS)),
@@ -86,6 +94,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /repos", s.requireAuth(s.handleAddRepo))
 	mux.HandleFunc("GET /repos/{id}/delete", s.requireAuth(s.handleDeleteGet))
 	mux.HandleFunc("POST /repos/{id}/delete", s.requireAuth(s.handleDeletePost))
+	mux.HandleFunc("GET /repos/{id}/download", s.requireAuth(s.handleDownload))
 	mux.HandleFunc("POST /repos/{id}/sync", s.requireAuth(s.handleSync))
 	mux.HandleFunc("POST /repos/{id}/pause", s.requireAuth(s.handlePause))
 	mux.Handle("GET /static/", http.StripPrefix("/static/", s.static))

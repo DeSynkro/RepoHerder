@@ -523,24 +523,92 @@ func (s *Server) handleDeletePost(w http.ResponseWriter, r *http.Request) {
 	redirectWith(w, r, "/", message, "")
 }
 
-// deleteCheckout removes a checkout only when the stored path still matches the
-// configured root and the repo fields. A tampered state file cannot point this
-// at an arbitrary directory.
-func (s *Server) deleteCheckout(repo store.Repo) error {
+func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
+	if s.archive == nil {
+		http.Error(w, "downloads are not configured", http.StatusServiceUnavailable)
+		return
+	}
+
+	repo, ok := s.store.Repo(r.PathValue("id"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+
+	path, _, err := s.checkoutPath(repo)
+	if err != nil {
+		http.Error(w, "download refused: "+err.Error(), http.StatusForbidden)
+		return
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		http.Error(w, "checkout is not a directory", http.StatusConflict)
+		return
+	}
+
+	filename := archiveFilename(repo.Owner+"-"+repo.Name) + ".zip"
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
+	w.Header().Set("Cache-Control", "no-store")
+
+	if err := s.archive.ArchiveZip(r.Context(), path, w); err != nil {
+		// Headers may already be on the wire; log the failure and let the
+		// client see the truncated archive rather than corrupting the page.
+		s.logger.Warn("download repository", "repo", repo.ID, "error", err)
+	}
+}
+
+// checkoutPath re-derives the expected path and rejects a state entry whose
+// stored path no longer matches its root and repository fields.
+func (s *Server) checkoutPath(repo store.Repo) (string, config.Root, error) {
 	root, ok := findRoot(s.cfg.Roots, repo.Root)
 	if !ok {
-		return fmt.Errorf("refusing to delete: storage root is not configured")
+		return "", config.Root{}, fmt.Errorf("storage root is not configured")
 	}
 
 	expected, err := storage.SafeJoinCategory(root.Path, repo.Category, repo.Owner, repo.Name)
 	if err != nil {
-		return fmt.Errorf("refusing to delete: %w", err)
+		return "", config.Root{}, err
 	}
 	if filepath.Clean(expected) != filepath.Clean(repo.Path) {
-		return fmt.Errorf("refusing to delete: stored path does not match the repository")
+		return "", config.Root{}, fmt.Errorf("stored path does not match the repository")
+	}
+	return expected, root, nil
+}
+
+func archiveFilename(value string) string {
+	var b strings.Builder
+	for _, char := range value {
+		switch {
+		case char >= 'a' && char <= 'z',
+			char >= 'A' && char <= 'Z',
+			char >= '0' && char <= '9',
+			char == '-', char == '_', char == '.':
+			b.WriteRune(char)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	if b.Len() == 0 {
+		return "repository"
+	}
+	return b.String()
+}
+
+// deleteCheckout removes a checkout only when the stored path still matches the
+// configured root and the repo fields. A tampered state file cannot point this
+// at an arbitrary directory.
+func (s *Server) deleteCheckout(repo store.Repo) error {
+	path, root, err := s.checkoutPath(repo)
+	if err != nil {
+		return fmt.Errorf("refusing to delete: %w", err)
 	}
 
-	info, err := os.Lstat(repo.Path)
+	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -554,10 +622,10 @@ func (s *Server) deleteCheckout(repo store.Repo) error {
 		return fmt.Errorf("refusing to delete a non-directory")
 	}
 
-	if err := os.RemoveAll(repo.Path); err != nil {
+	if err := os.RemoveAll(path); err != nil {
 		return fmt.Errorf("delete checkout: %w", err)
 	}
-	removeEmptyParents(repo.Path, root.Path)
+	removeEmptyParents(path, root.Path)
 	return nil
 }
 

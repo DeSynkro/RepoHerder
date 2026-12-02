@@ -1,7 +1,10 @@
 package gitops_test
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -168,6 +171,50 @@ func TestFastForwardRefusesDivergedHistory(t *testing.T) {
 	}
 	if after != localHead {
 		t.Fatalf("HEAD moved from %s to %s after a refused fast-forward", localHead, after)
+	}
+}
+
+func TestArchiveZipStreamsTrackedFiles(t *testing.T) {
+	repo := newTestRepo(t)
+	runner := newRunner()
+	dest := filepath.Join(t.TempDir(), "clone")
+
+	if _, err := runner.Clone(testContext(t), repo.Bare, "main", dest); err != nil {
+		t.Fatal(err)
+	}
+
+	var archive bytes.Buffer
+	if err := runner.ArchiveZip(testContext(t), dest, &archive); err != nil {
+		t.Fatalf("ArchiveZip returned error: %v", err)
+	}
+
+	reader, err := zip.NewReader(bytes.NewReader(archive.Bytes()), int64(archive.Len()))
+	if err != nil {
+		t.Fatalf("archive is not a zip: %v", err)
+	}
+	if len(reader.File) == 0 {
+		t.Fatal("archive is empty")
+	}
+	found := false
+	for _, file := range reader.File {
+		if file.Name == "file.txt" {
+			found = true
+			content, err := file.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := io.ReadAll(content)
+			content.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(data) != "one" {
+				t.Fatalf("file content = %q, want one", data)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("file.txt is missing from the archive")
 	}
 }
 
