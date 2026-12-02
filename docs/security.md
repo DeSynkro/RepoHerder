@@ -65,7 +65,13 @@ directories. The root must be one of the paths in `REPOHERDER_ROOTS`.
 `internal/storage` checks the joined path stays inside the root and rejects
 symlinked components. Category, host, group and subdirectory names are limited
 to safe path components; slashes, `..`, control characters and similar names
-are rejected. An existing destination is never overwritten.
+are rejected. An existing destination is never overwritten without an explicit
+confirmation.
+
+Replacing a folder moves it to a sibling named `<destination>.replaced-<time>`
+before cloning. The old copy is deleted only after the clone succeeds; if the
+clone fails, it is moved back. The replace page warns that local changes,
+uploads and untracked files are deleted.
 
 The web UI never accepts a free-text host path. To add a location, set
 `REPOHERDER_HOST_PATH_1..5` in `.env`; Compose mounts those paths at

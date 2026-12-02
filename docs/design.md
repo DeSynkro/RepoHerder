@@ -134,6 +134,9 @@ operator deliberately mounted.
 }
 ```
 
+`replace_backup` is present only while a replacement clone is running. It
+records the folder moved aside so a failed clone can be rolled back.
+
 Status values:
 
 | Status | Meaning |
@@ -173,7 +176,7 @@ instead of silently starting empty.
 | Situation | Behaviour |
 | --- | --- |
 | Clone fails | Remove the partial clone and mark `error`. Retry with backoff. |
-| Repository already exists at the destination | Reject the add. Never overwrite. |
+| Folder already exists at the destination | Show a replace confirmation. Never overwrite without it. |
 | Local changes | Fetch only; mark `dirty`. |
 | Local commits or force-push | Fast-forward fails; mark `diverged`. Keep the copy. |
 | Branch missing | Mark `error` with the branch name. |

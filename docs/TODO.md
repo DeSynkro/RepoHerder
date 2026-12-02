@@ -19,17 +19,17 @@
 - Change the flat layout or subfolder of an existing repository.
   - Move the checkout only after an explicit confirmation.
 - Add a repair action for diverged or force-pushed repositories.
-- Import an existing local clone instead of rejecting an existing destination.
+- Adopt an existing local clone instead of replacing it.
+  - Confirm it is a Git checkout with the same remote and branch.
+  - Keep local changes and untracked files; never overwrite them.
+  - Disable Git hooks before the first fetch.
 
 ## Scheduler polish
 
-- Fix the backoff cap so a configured interval above one hour is not shortened
-  after a failure.
 - Clean orphaned `*.partial-*` checkout directories at startup after a hard
   crash.
 - Rotate the application log while running, not only at startup.
 - Periodically remove expired in-memory sessions.
-- Report a missing branch as `error` rather than `unreachable`.
 
 ## UI and screenshots
 

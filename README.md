@@ -81,6 +81,11 @@ of Compose, set `REPOHERDER_ADDR=:9000`.
    choose a mounted folder and optional subfolder.
 6. Submit the form.
 
+If a folder already exists at the destination, RepoHerder shows a confirmation
+page instead of overwriting it. **Replace folder and clone** moves the old
+folder aside, clones fresh, and deletes the old copy only after the clone
+succeeds. If the clone fails, the old folder is moved back.
+
 If the link points at another host, open **Hosts** in the sidebar and add it
 first. The dashboard error links back to that page.
 
