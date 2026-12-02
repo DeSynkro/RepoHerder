@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.1 — 2026-12-02
+
+### Fixes and small improvements
+
+- The sort control now applies the selected order. A new **Apply** button
+  submits the form, with or without JavaScript.
+- Added a **Last commit** sort.
+- Fixed scheduler backoff so a configured interval above one hour is not
+  shortened after a failure.
+- A missing branch is now reported as `error` instead of `unreachable`.
+- Added a replace confirmation when the destination folder already exists.
+  The old folder is moved aside, deleted only after a successful clone, and
+  restored if the clone fails.
+- Updated the documentation and TODO list.
+
 ## 1.0.0 — 2026-12-02
 
 First stable release.
