@@ -15,7 +15,7 @@ import (
 )
 
 func newRunner() *gitops.Runner {
-	return gitops.New("git", 20*time.Second, "", "https:file")
+	return gitops.New("git", 20*time.Second, nil, "https:file")
 }
 
 func testContext(t *testing.T) context.Context {

@@ -49,7 +49,9 @@ Your state stays in `./data` and your checkouts stay in `./repos`.
 ## Adding a repository
 
 1. Open the **Add a repository** form.
-2. Paste a GitHub URL, for example `https://github.com/owner/repo`.
+2. Paste a GitHub, GitLab or Codeberg URL, for example
+   `https://github.com/owner/repo` or
+   `https://gitlab.com/group/subgroup/repo`.
 3. Optionally type a category, or pick one from the suggestions.
 4. Leave the branch empty to use the default branch, or type a branch name.
 5. Choose where the checkout should live. The default `/repos` maps to `./repos`.
@@ -63,6 +65,30 @@ immediately;
 repository at once; the **Download** icon saves the last synced commit as a
 ZIP; **Remove** forgets the repository. The confirmation page has an optional
 checkbox to delete the local checkout too.
+
+### Supported hosts
+
+GitHub, GitLab and Codeberg work out of the box. GitLab nested groups become
+folders, so `https://gitlab.com/group/subgroup/repo` is cloned to
+`repos/group/subgroup/repo`.
+
+To use a self-hosted server, add its hostname to `REPOHERDER_ALLOWED_HOSTS` in
+`.env`. Include the port when the server is not on 443:
+`REPOHERDER_ALLOWED_HOSTS=git.example.com:8443`. Setting this variable replaces
+the default list, so add the public hosts back if you still use them.
+
+### Include host folder
+
+If the same owner and repository name exists on more than one host, tick
+**Include host folder**. The host becomes the first folder below the category:
+
+```text
+repos/github.com/owner/repo
+repos/Tools/gitlab.com/group/repo
+```
+
+With the flat layout it becomes `repos/gitlab.com/repo`. Existing repositories
+are not moved.
 
 ### Categories
 
@@ -103,8 +129,13 @@ choices are remembered in the browser.
 The **Change password** link in the header changes the admin password and
 signs out every other session.
 
-Private repositories use the `GITHUB_TOKEN` value from `.env`. Public
-repositories do not need a token.
+Private repositories use a token from `.env`. Use `REPOHERDER_GITHUB_TOKEN`,
+`REPOHERDER_GITLAB_TOKEN` or `REPOHERDER_CODEBERG_TOKEN` for the built-in hosts.
+For a self-hosted server, use `REPOHERDER_HOST_TOKENS`, for example
+`git.example.com=username:token`. Public repositories do not need a token.
+
+Tokens are only sent to the host they belong to and are never written to
+`data/state.json`.
 
 ## Where files live
 
@@ -112,7 +143,7 @@ By default, state and checkouts are split into two project folders:
 
 | Path | Contents |
 | --- | --- |
-| `repos/` | Default clone root, grouped as `category/owner/repo`, `owner/repo`, or flat layouts |
+| `repos/` | Default clone root, grouped as `category/owner/repo`, `host/owner/repo`, nested GitLab groups, or flat layouts |
 | `data/state.json` | Repository list, status and admin password hash |
 | `data/logs/` | Application log |
 | `data/tmp/` | Temporary files used by git and the app |
@@ -185,11 +216,15 @@ generate a Compose override file from a list.
 | --- | --- | --- |
 | `PUID` / `PGID` | `1000` / `1000` | Owner of `./data` and `./repos`; set these if your host user is not UID/GID 1000 |
 | `REPOHERDER_PORT` | `8080` | Host port for the web UI |
-| `GITHUB_TOKEN` | empty | Optional token for private repositories |
+| `REPOHERDER_GITHUB_TOKEN` | empty | Optional token for GitHub repositories |
+| `REPOHERDER_GITLAB_TOKEN` | empty | Optional token for GitLab repositories |
+| `REPOHERDER_CODEBERG_TOKEN` | empty | Optional token for Codeberg repositories |
+| `REPOHERDER_HOST_TOKENS` | empty | Self-hosted tokens as `host=username:token,host2=token` |
 | `REPOHERDER_CHECK_INTERVAL` | `15m` | How often repositories are checked |
 | `REPOHERDER_ROOTS` | `/repos` | Comma-separated clone roots |
 | `REPOHERDER_HOST_PATH_1..5` | empty | Optional host folders shown as `/external/1..5` |
-| `REPOHERDER_ALLOWED_HOSTS` | `github.com,www.github.com` | Accepted repository hosts |
+| `REPOHERDER_ALLOWED_HOSTS` | `github.com,gitlab.com,codeberg.org` (and `www.`) | Accepted repository hosts; replaces the default list |
+| `REPOHERDER_ALLOW_PRIVATE_HOSTS` | `false` | Allow self-hosted hosts on private or loopback addresses |
 | `REPOHERDER_PUBLIC_URL` | empty | Browser-facing URL when a proxy or tunnel changes `Host` |
 | `REPOHERDER_SECURE_COOKIES` | `false` | Set `true` when serving over HTTPS |
 
@@ -213,7 +248,10 @@ merge.
 ## Security
 
 - Login is required; the first-run account is stored as an Argon2id hash.
-- Repositories are cloned only from HTTPS GitHub URLs.
+- Repositories are cloned only from HTTPS URLs on an allowed host.
+- Hostnames that resolve to private, loopback or link-local addresses are
+  rejected unless `REPOHERDER_ALLOW_PRIVATE_HOSTS=true`.
+- Each host's token is only offered to that host.
 - Clones must stay inside a mounted root; symlinked paths are rejected.
 - Git runs without a shell, submodules or LFS smudging.
 - The container runs non-root with `cap_drop: ALL`, `no-new-privileges` and a
@@ -246,9 +284,6 @@ These are known gaps rather than promises. The full list lives in
 - **Repository management** — rename or move categories, change the flat layout
   or subfolder of an existing checkout, repair diverged repositories, and import
   an existing local clone.
-- **More Git hosts** — GitLab, Codeberg/Forgejo and self-hosted Git, including
-  nested groups, per-host credentials, and SSRF protection for private or LAN
-  targets.
 - **Scheduler polish** — backoff that respects intervals over one hour, cleanup
   of orphaned `*.partial-*` directories after a crash, log rotation while
   running, and periodic cleanup of expired sessions.

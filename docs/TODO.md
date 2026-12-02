@@ -21,16 +21,6 @@
 - Add a repair action for diverged or force-pushed repositories.
 - Import an existing local clone instead of rejecting an existing destination.
 
-## Other repository hosts
-
-- Add GitLab, Codeberg/Forgejo and generic HTTPS Git support.
-- Handle nested GitLab groups.
-- Add per-host credentials and keep them out of state and the UI.
-- Add SSRF protections for private/loopback targets, with an explicit opt-in for
-  LAN hosts.
-- Decide on a collision-safe path layout when the same owner/repo exists on
-  multiple hosts.
-
 ## Scheduler polish
 
 - Fix the backoff cap so a configured interval above one hour is not shortened

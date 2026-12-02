@@ -85,7 +85,7 @@ func TestSafeSubdirRejectsSymlink(t *testing.T) {
 func TestSafeJoinLayoutFlat(t *testing.T) {
 	root := t.TempDir()
 
-	plain, err := storage.SafeJoinLayout(root, "", "owner", "repo", true)
+	plain, err := storage.SafeJoinLayout(root, "", "", "owner", "repo", true, false)
 	if err != nil {
 		t.Fatalf("SafeJoinLayout returned error: %v", err)
 	}
@@ -93,12 +93,61 @@ func TestSafeJoinLayoutFlat(t *testing.T) {
 		t.Fatalf("flat path = %q", plain)
 	}
 
-	categorized, err := storage.SafeJoinLayout(root, "Tools", "owner", "repo", true)
+	categorized, err := storage.SafeJoinLayout(root, "Tools", "", "owner", "repo", true, false)
 	if err != nil {
 		t.Fatalf("SafeJoinLayout returned error: %v", err)
 	}
 	if categorized != filepath.Join(root, "Tools", "repo") {
 		t.Fatalf("flat category path = %q", categorized)
+	}
+}
+
+func TestSafeJoinLayoutNestedOwner(t *testing.T) {
+	root := t.TempDir()
+
+	got, err := storage.SafeJoinLayout(root, "", "", "group/subgroup", "repo", false, false)
+	if err != nil {
+		t.Fatalf("SafeJoinLayout returned error: %v", err)
+	}
+	if want := filepath.Join(root, "group", "subgroup", "repo"); got != want {
+		t.Fatalf("nested path = %q, want %q", got, want)
+	}
+}
+
+func TestSafeJoinLayoutHostFolder(t *testing.T) {
+	root := t.TempDir()
+
+	got, err := storage.SafeJoinLayout(root, "Tools", "gitlab.com", "group/subgroup", "repo", false, true)
+	if err != nil {
+		t.Fatalf("SafeJoinLayout returned error: %v", err)
+	}
+	if want := filepath.Join(root, "Tools", "gitlab.com", "group", "subgroup", "repo"); got != want {
+		t.Fatalf("host path = %q, want %q", got, want)
+	}
+
+	flat, err := storage.SafeJoinLayout(root, "", "gitlab.com", "group/subgroup", "repo", true, true)
+	if err != nil {
+		t.Fatalf("SafeJoinLayout returned error: %v", err)
+	}
+	if want := filepath.Join(root, "gitlab.com", "repo"); flat != want {
+		t.Fatalf("flat host path = %q, want %q", flat, want)
+	}
+}
+
+func TestSafeJoinLayoutRejectsUnsafeHostAndOwner(t *testing.T) {
+	root := t.TempDir()
+
+	badHosts := []string{"", "../host", "host/name", "-host", ".host", "host.."}
+	for _, host := range badHosts {
+		t.Run(host, func(t *testing.T) {
+			if got, err := storage.SafeJoinLayout(root, "", host, "owner", "repo", false, true); err == nil {
+				t.Fatalf("SafeJoinLayout(%q) = %q, want error", host, got)
+			}
+		})
+	}
+
+	if got, err := storage.SafeJoinLayout(root, "", "", "group/../escape", "repo", false, false); err == nil {
+		t.Fatalf("SafeJoinLayout accepted unsafe owner: %q", got)
 	}
 }
 

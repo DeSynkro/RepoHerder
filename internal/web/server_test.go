@@ -101,7 +101,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		CheckInterval: 15 * time.Minute,
 		GitTimeout:    5 * time.Minute,
 		MaxConcurrent: 1,
-		AllowedHosts:  []string{"github.com", "www.github.com"},
+		AllowedHosts:  []string{"github.com", "www.github.com", "gitlab.com", "www.gitlab.com", "codeberg.org", "www.codeberg.org"},
 	}
 	st, err := store.Open(dir)
 	if err != nil {
@@ -561,6 +561,136 @@ func TestAddRepoFlatRejectsNameCollision(t *testing.T) {
 
 	if len(env.store.Repos()) != 1 {
 		t.Fatalf("repos = %d, want 1 after a flat path collision", len(env.store.Repos()))
+	}
+}
+
+func TestAddRepoGitLabNestedGroup(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos", url.Values{
+		"url":  {"https://gitlab.com/group/subgroup/repo"},
+		"root": {env.cfg.Roots[0].Path},
+		"csrf": {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos = %d, want 200; body:\n%s", status, body)
+	}
+
+	repos := env.store.Repos()
+	if len(repos) != 1 {
+		t.Fatalf("repos = %d, want 1", len(repos))
+	}
+	repo := repos[0]
+	if repo.Host != "gitlab.com" {
+		t.Fatalf("Host = %q, want gitlab.com", repo.Host)
+	}
+	if repo.Owner != "group/subgroup" {
+		t.Fatalf("Owner = %q, want group/subgroup", repo.Owner)
+	}
+	if want := filepath.Join(env.cfg.Roots[0].Path, "group", "subgroup", "repo"); repo.Path != want {
+		t.Fatalf("Path = %q, want %q", repo.Path, want)
+	}
+}
+
+func TestAddRepoIncludeHostFolder(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, `name="include_host"`) {
+		t.Fatal("include host folder checkbox is missing")
+	}
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos", url.Values{
+		"url":          {"https://codeberg.org/owner/repo"},
+		"root":         {env.cfg.Roots[0].Path},
+		"category":     {"Tools"},
+		"include_host": {"yes"},
+		"csrf":         {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos = %d, want 200; body:\n%s", status, body)
+	}
+
+	repo := env.store.Repos()[0]
+	if !repo.IncludeHost {
+		t.Fatal("IncludeHost = false, want true")
+	}
+	want := filepath.Join(env.cfg.Roots[0].Path, "Tools", "codeberg.org", "owner", "repo")
+	if repo.Path != want {
+		t.Fatalf("Path = %q, want %q", repo.Path, want)
+	}
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	response, err := env.client.Get(env.server.URL + "/repos/" + repo.ID + "/download")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("GET host-folder download = %d, want 200", response.StatusCode)
+	}
+	if env.archive.path != repo.Path {
+		t.Fatalf("archive path = %q, want %q", env.archive.path, repo.Path)
+	}
+}
+
+func TestAddRepoRejectsPathCollisionAcrossHosts(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	env.addRepoURL(t, "https://github.com/owner/repo", "")
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":  {"https://gitlab.com/owner/repo"},
+		"root": {env.cfg.Roots[0].Path},
+		"csrf": {csrf},
+	})
+
+	if len(env.store.Repos()) != 1 {
+		t.Fatalf("repos = %d, want 1 after a cross-host path collision", len(env.store.Repos()))
+	}
+}
+
+func TestAddRepoHostFolderAllowsSameNameAcrossHosts(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":          {"https://github.com/owner/repo"},
+		"root":         {env.cfg.Roots[0].Path},
+		"include_host": {"yes"},
+		"csrf":         {csrf},
+	})
+	_, body = env.get(t, "/")
+	csrf = extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":          {"https://gitlab.com/owner/repo"},
+		"root":         {env.cfg.Roots[0].Path},
+		"include_host": {"yes"},
+		"csrf":         {csrf},
+	})
+
+	repos := env.store.Repos()
+	if len(repos) != 2 {
+		t.Fatalf("repos = %d, want 2", len(repos))
+	}
+	want := map[string]bool{
+		filepath.Join(env.cfg.Roots[0].Path, "github.com", "owner", "repo"): true,
+		filepath.Join(env.cfg.Roots[0].Path, "gitlab.com", "owner", "repo"): true,
+	}
+	for _, repo := range repos {
+		if !want[repo.Path] {
+			t.Fatalf("unexpected path %q", repo.Path)
+		}
 	}
 }
 

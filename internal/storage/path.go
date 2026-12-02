@@ -26,17 +26,19 @@ func SafeJoin(root, owner, name string) (string, error) {
 // SafeJoinCategory is SafeJoin with an optional category directory. An empty
 // category keeps the original <root>/<owner>/<repo> layout.
 func SafeJoinCategory(root, category, owner, name string) (string, error) {
-	return SafeJoinLayout(root, category, owner, name, false)
+	return SafeJoinLayout(root, category, "", owner, name, false, false)
 }
 
 // SafeJoinLayout builds the path for the requested layout. Flat omits the
-// owner directory, so the result is <root>/<category>/<repo> or <root>/<repo>.
-func SafeJoinLayout(root, category, owner, name string, flat bool) (string, error) {
+// owner directory. IncludeHost adds the host below the category, which keeps
+// repositories with the same namespace on different hosts apart. Nested owners
+// such as GitLab's group/subgroup are split into separate directories.
+func SafeJoinLayout(root, category, host, owner, name string, flat, includeHost bool) (string, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", fmt.Errorf("storage root is empty")
 	}
-	if !validComponent(owner) || !validComponent(name) {
-		return "", fmt.Errorf("invalid repository owner or name")
+	if !validComponent(name) {
+		return "", fmt.Errorf("invalid repository name")
 	}
 	category = strings.TrimSpace(category)
 	if category != "" && !validCategory(category) {
@@ -47,11 +49,37 @@ func SafeJoinLayout(root, category, owner, name string, flat bool) (string, erro
 	if category != "" {
 		parts = append(parts, category)
 	}
+	if includeHost {
+		hostPart, err := hostComponent(host)
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, hostPart)
+	}
 	if !flat {
-		parts = append(parts, owner)
+		for _, segment := range strings.Split(owner, "/") {
+			if !validComponent(segment) {
+				return "", fmt.Errorf("invalid repository owner or group")
+			}
+			parts = append(parts, segment)
+		}
 	}
 	parts = append(parts, name)
 	return safeJoin(root, parts...)
+}
+
+// hostComponent turns a hostname, optionally with a port, into one safe
+// directory name. GitLab on :8443 becomes gitlab.example.com_8443.
+func hostComponent(host string) (string, error) {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" {
+		return "", fmt.Errorf("repository host is empty")
+	}
+	host = strings.ReplaceAll(host, ":", "_")
+	if !validComponent(host) || strings.Contains(host, "..") {
+		return "", fmt.Errorf("invalid repository host %q", host)
+	}
+	return host, nil
 }
 
 // SafeSubdir returns a directory below root. An empty subdir returns the root

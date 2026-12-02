@@ -18,6 +18,7 @@ func filterRepos(repos []store.Repo, query string) []store.Repo {
 	for _, repo := range repos {
 		fields := []string{
 			repo.Category,
+			repo.Host,
 			repo.Owner,
 			repo.Name,
 			repo.URL,

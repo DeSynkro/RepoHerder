@@ -33,8 +33,10 @@ type State struct {
 type Repo struct {
 	ID            string    `json:"id"`
 	URL           string    `json:"url"`
+	Host          string    `json:"host,omitempty"`
 	Owner         string    `json:"owner"`
 	Name          string    `json:"name"`
+	IncludeHost   bool      `json:"include_host,omitempty"`
 	Category      string    `json:"category,omitempty"`
 	Subdir        string    `json:"subdir,omitempty"`
 	Flat          bool      `json:"flat,omitempty"`

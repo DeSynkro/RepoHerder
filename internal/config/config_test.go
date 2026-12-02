@@ -42,14 +42,77 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.Roots[0].Path != wantRoot {
 		t.Fatalf("default root = %q, want %q", cfg.Roots[0].Path, wantRoot)
 	}
-	if !contains(cfg.AllowedHosts, "github.com") || !contains(cfg.AllowedHosts, "www.github.com") {
-		t.Fatalf("AllowedHosts = %v, want github.com and www.github.com", cfg.AllowedHosts)
+	for _, host := range []string{"github.com", "www.github.com", "gitlab.com", "www.gitlab.com", "codeberg.org", "www.codeberg.org"} {
+		if !contains(cfg.AllowedHosts, host) {
+			t.Fatalf("AllowedHosts = %v, missing %s", cfg.AllowedHosts, host)
+		}
+	}
+	if cfg.AllowPrivateHosts {
+		t.Fatal("AllowPrivateHosts should default to false")
+	}
+	if len(cfg.HostCredentials) != 0 {
+		t.Fatalf("HostCredentials = %v, want none by default", cfg.HostCredentials)
 	}
 	if cfg.SecureCookies {
 		t.Fatal("SecureCookies should default to false")
 	}
 	if cfg.PublicURL != "" {
 		t.Fatalf("PublicURL = %q, want empty", cfg.PublicURL)
+	}
+}
+
+func TestLoadHostCredentials(t *testing.T) {
+	cfg, err := config.Load(env(map[string]string{
+		"REPOHERDER_GITHUB_TOKEN":   "gh-token",
+		"REPOHERDER_GITLAB_TOKEN":   "gl-token",
+		"REPOHERDER_CODEBERG_TOKEN": "cb-token",
+		"REPOHERDER_HOST_TOKENS":    "git.example.com=user:secret,git.lan=bare-token",
+	}))
+	if err != nil {
+		t.Fatalf("Load returned error: %v", err)
+	}
+
+	github := cfg.HostCredentials["github.com"]
+	if github.Username != "x-access-token" || github.Token != "gh-token" {
+		t.Fatalf("github credential = %+v", github)
+	}
+	gitlab := cfg.HostCredentials["gitlab.com"]
+	if gitlab.Username != "oauth2" || gitlab.Token != "gl-token" {
+		t.Fatalf("gitlab credential = %+v", gitlab)
+	}
+	codeberg := cfg.HostCredentials["codeberg.org"]
+	if codeberg.Username != "" || codeberg.Token != "cb-token" {
+		t.Fatalf("codeberg credential = %+v", codeberg)
+	}
+	selfHosted := cfg.HostCredentials["git.example.com"]
+	if selfHosted.Username != "user" || selfHosted.Token != "secret" {
+		t.Fatalf("self-hosted credential = %+v", selfHosted)
+	}
+	bare := cfg.HostCredentials["git.lan"]
+	if bare.Username != "" || bare.Token != "bare-token" {
+		t.Fatalf("bare credential = %+v", bare)
+	}
+}
+
+func TestLoadRejectsMalformedHostTokens(t *testing.T) {
+	for _, value := range []string{"git.example.com", "=token", "git.example.com=", "host=user:"} {
+		if _, err := config.Load(env(map[string]string{"REPOHERDER_HOST_TOKENS": value})); err == nil {
+			t.Fatalf("Load accepted REPOHERDER_HOST_TOKENS=%q", value)
+		}
+	}
+}
+
+func TestLoadAllowPrivateHosts(t *testing.T) {
+	cfg, err := config.Load(env(map[string]string{"REPOHERDER_ALLOW_PRIVATE_HOSTS": "true"}))
+	if err != nil {
+		t.Fatalf("Load returned error: %v", err)
+	}
+	if !cfg.AllowPrivateHosts {
+		t.Fatal("AllowPrivateHosts = false, want true")
+	}
+
+	if _, err := config.Load(env(map[string]string{"REPOHERDER_ALLOW_PRIVATE_HOSTS": "maybe"})); err == nil {
+		t.Fatal("Load accepted an invalid boolean")
 	}
 }
 

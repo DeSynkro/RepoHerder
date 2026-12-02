@@ -557,6 +557,16 @@ input::placeholder {
   padding: 0.28rem 0.5rem;
 }
 
+.repo-host {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  line-height: 1;
+  padding: 0.28rem 0.5rem;
+}
+
 .repo-branch {
   color: var(--muted);
   font-family: var(--mono);
@@ -812,6 +822,7 @@ input::placeholder {
 }
 
 .add-flat,
+.add-host,
 .add-custom {
   flex: 1 1 100%;
   font-weight: 500;

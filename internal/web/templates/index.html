@@ -2,14 +2,14 @@
 <section class="hero">
   <p class="eyebrow">Self-hosted repository keeper</p>
   <h1>Your repos, kept fresh.</h1>
-  <p class="lede">Paste a GitHub link. RepoHerder clones it and keeps it up to date.</p>
+  <p class="lede">Paste a repository link. RepoHerder clones it and keeps it up to date.</p>
 </section>
 
 <section class="card add-card">
   <div class="card-heading">
     <div>
       <h2>Add a repository</h2>
-      <p>HTTPS GitHub links only. Private repositories use the token in your environment.</p>
+      <p>HTTPS links from GitHub, GitLab or Codeberg. Private repositories use the token for that host in your environment.</p>
     </div>
   </div>
 
@@ -36,6 +36,11 @@
     <label class="checkbox-row add-flat">
       <input type="checkbox" name="flat" value="yes">
       <span>Use repository name only <span class="muted">(skip the owner folder)</span></span>
+    </label>
+
+    <label class="checkbox-row add-host">
+      <input type="checkbox" name="include_host" value="yes">
+      <span>Include host folder <span class="muted">(e.g. <code>repos/gitlab.com/owner/repo</code>)</span></span>
     </label>
 
     <label class="checkbox-row add-custom">

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/desynkro/repoherder/internal/giturl"
 )
 
 // Root is one directory the container is allowed to clone into. Label is the
@@ -19,18 +21,25 @@ type Root struct {
 	Label string
 }
 
+// HostCredential is a username and token pair used only for one host.
+type HostCredential struct {
+	Username string
+	Token    string
+}
+
 // Config is the complete runtime configuration.
 type Config struct {
-	DataDir       string
-	Addr          string
-	Roots         []Root
-	CheckInterval time.Duration
-	GitTimeout    time.Duration
-	MaxConcurrent int
-	GitHubToken   string
-	AllowedHosts  []string
-	SecureCookies bool
-	PublicURL     string
+	DataDir           string
+	Addr              string
+	Roots             []Root
+	CheckInterval     time.Duration
+	GitTimeout        time.Duration
+	MaxConcurrent     int
+	HostCredentials   map[string]HostCredential
+	AllowedHosts      []string
+	AllowPrivateHosts bool
+	SecureCookies     bool
+	PublicURL         string
 }
 
 // Load reads configuration through getenv. Passing os.Getenv in production and
@@ -71,7 +80,20 @@ func Load(getenv func(string) string) (Config, error) {
 		if strings.TrimSpace(rawHosts) != "" {
 			return Config{}, fmt.Errorf("REPOHERDER_ALLOWED_HOSTS does not contain a host")
 		}
-		allowedHosts = []string{"github.com", "www.github.com"}
+		allowedHosts = append([]string(nil), giturl.DefaultHosts...)
+	}
+
+	hostCredentials, err := loadHostCredentials(getenv)
+	if err != nil {
+		return Config{}, err
+	}
+
+	allowPrivateHosts := false
+	if raw := strings.TrimSpace(getenv("REPOHERDER_ALLOW_PRIVATE_HOSTS")); raw != "" {
+		allowPrivateHosts, err = strconv.ParseBool(raw)
+		if err != nil {
+			return Config{}, fmt.Errorf("REPOHERDER_ALLOW_PRIVATE_HOSTS must be true or false")
+		}
 	}
 
 	roots, err := loadRoots(getenv("REPOHERDER_ROOTS"), dataDir, getenv)
@@ -93,17 +115,69 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	return Config{
-		DataDir:       dataDir,
-		Addr:          defaultString(getenv("REPOHERDER_ADDR"), ":8080"),
-		Roots:         roots,
-		CheckInterval: checkInterval,
-		GitTimeout:    gitTimeout,
-		MaxConcurrent: maxConcurrent,
-		GitHubToken:   getenv("REPOHERDER_GITHUB_TOKEN"),
-		AllowedHosts:  allowedHosts,
-		SecureCookies: secureCookies,
-		PublicURL:     publicURL,
+		DataDir:           dataDir,
+		Addr:              defaultString(getenv("REPOHERDER_ADDR"), ":8080"),
+		Roots:             roots,
+		CheckInterval:     checkInterval,
+		GitTimeout:        gitTimeout,
+		MaxConcurrent:     maxConcurrent,
+		HostCredentials:   hostCredentials,
+		AllowedHosts:      allowedHosts,
+		AllowPrivateHosts: allowPrivateHosts,
+		SecureCookies:     secureCookies,
+		PublicURL:         publicURL,
 	}, nil
+}
+
+// loadHostCredentials reads the dedicated public-host tokens plus the generic
+// host=credential list used for self-hosted servers. A credential is either a
+// bare token (used as the username, which Gitea/Forgejo accept) or
+// username:token for GitLab-style hosts.
+func loadHostCredentials(getenv func(string) string) (map[string]HostCredential, error) {
+	credentials := make(map[string]HostCredential)
+
+	add := func(host, username, token string) {
+		host = strings.ToLower(strings.TrimSpace(host))
+		token = strings.TrimSpace(token)
+		if host == "" || token == "" {
+			return
+		}
+		credentials[host] = HostCredential{Username: username, Token: token}
+	}
+
+	add("github.com", "x-access-token", getenv("REPOHERDER_GITHUB_TOKEN"))
+	add("gitlab.com", "oauth2", getenv("REPOHERDER_GITLAB_TOKEN"))
+	add("codeberg.org", "", getenv("REPOHERDER_CODEBERG_TOKEN"))
+
+	raw := strings.TrimSpace(getenv("REPOHERDER_HOST_TOKENS"))
+	if raw == "" {
+		return credentials, nil
+	}
+	for _, entry := range strings.Split(raw, ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		host, value, ok := strings.Cut(entry, "=")
+		if !ok {
+			return nil, fmt.Errorf("REPOHERDER_HOST_TOKENS entries must look like host=token or host=username:token")
+		}
+		host = strings.ToLower(strings.TrimSpace(host))
+		value = strings.TrimSpace(value)
+		if host == "" || value == "" {
+			return nil, fmt.Errorf("REPOHERDER_HOST_TOKENS contains an empty host or token")
+		}
+		username, token, hasUser := strings.Cut(value, ":")
+		if !hasUser {
+			username = ""
+			token = value
+		}
+		if token == "" {
+			return nil, fmt.Errorf("REPOHERDER_HOST_TOKENS has no token for %s", host)
+		}
+		credentials[host] = HostCredential{Username: strings.TrimSpace(username), Token: token}
+	}
+	return credentials, nil
 }
 
 // publicURLValue validates the optional URL the browser uses to reach the UI.

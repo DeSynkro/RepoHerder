@@ -8,7 +8,7 @@ Treat the web UI as an administrative interface.
 
 | Input | Risk | Control |
 | --- | --- | --- |
-| Repository URL | SSRF, command injection, path traversal | HTTPS-only, host allowlist, strict owner/name parsing, argument-vector git calls |
+| Repository URL | SSRF, command injection, path traversal | HTTPS-only, host allowlist, private-address rejection, strict owner/name parsing, argument-vector git calls |
 | Repository contents | Malicious hooks, filters, submodules, LFS | No shell, no submodules, no LFS smudge, no hooks, no code browsing |
 | Web UI | Unauthorised access, CSRF, session theft | Login, Argon2id, session cookies, CSRF tokens, Origin checks, security headers |
 | Storage root | Writing outside the mounted directory | Root allowlist, `filepath.Rel` containment, symlink rejection |
@@ -19,23 +19,37 @@ Treat the web UI as an administrative interface.
 
 Only `https` URLs are accepted. `http`, `file`, `ssh`, `git` and `ext` URLs are
 rejected. The host must be listed in `REPOHERDER_ALLOWED_HOSTS`; the default is
-`github.com,www.github.com`. Ports, user information, query strings, fragments
-and extra path segments are rejected. Owner and repository names are restricted
-to `[A-Za-z0-9][A-Za-z0-9_.-]*` and are never used as shell input.
+`github.com`, `gitlab.com` and `codeberg.org`, with their `www.` forms. A port
+must be part of the allowlist entry, such as `git.example.com:8443`. User
+information, query strings and fragments are rejected.
 
-If you add another forge later, review its URL scheme and host allowlist before
-enabling it.
+Owner, group and repository names are restricted to
+`[A-Za-z0-9][A-Za-z0-9_.-]*` and are never used as shell input. GitHub and
+Codeberg accept exactly `owner/repository`. Other allowed hosts accept nested
+groups, up to eight path components, for GitLab-style namespaces. Copied
+branch or file views such as `owner/repo/tree/main` are rejected.
+
+Hostnames that resolve to a loopback, link-local, multicast or private address
+are rejected when a repository is added. Set
+`REPOHERDER_ALLOW_PRIVATE_HOSTS=true` only when you deliberately run a
+self-hosted server on your LAN. The host allowlist remains the primary control:
+a hostname not listed there is never contacted.
+
+A DNS lookup is done once when the repository is added; a hostname that later
+changes to a private address is not re-checked. For a hostile network, use a
+fixed IP or a local DNS record.
 
 ## Filesystem
 
 Repositories are cloned to `<root>/<category>/<owner>/<name>`,
 `<root>/<owner>/<name>`, or a flat `<root>/<category>/<name>` /
 `<root>/<name>` when the owner folder is omitted, with an optional custom
-subdirectory prefix. The root must be one of the paths in `REPOHERDER_ROOTS`.
+subdirectory prefix and optional host folder. Nested groups become extra
+directories. The root must be one of the paths in `REPOHERDER_ROOTS`.
 `internal/storage` checks the joined path stays inside the root and rejects
-symlinked components. Category and subdirectory names are limited to safe path
-components; slashes, `..`, control characters and similar names are rejected.
-An existing destination is never overwritten.
+symlinked components. Category, host, group and subdirectory names are limited
+to safe path components; slashes, `..`, control characters and similar names
+are rejected. An existing destination is never overwritten.
 
 The web UI never accepts a free-text host path. To add a location, set
 `REPOHERDER_HOST_PATH_1..5` in `.env`; Compose mounts those paths at
@@ -117,10 +131,13 @@ writable paths.
 
 ## Credentials
 
-`GITHUB_TOKEN` is read from the environment. It is passed to git through the
-environment and `GIT_ASKPASS`, never through a URL or command-line argument. It
-is not written to `state.json` and is not rendered in the UI. Logs do not print
-the token.
+Tokens are read from the environment. `REPOHERDER_GITHUB_TOKEN`,
+`REPOHERDER_GITLAB_TOKEN` and `REPOHERDER_CODEBERG_TOKEN` cover the built-in
+hosts; `REPOHERDER_HOST_TOKENS` covers self-hosted servers. They are passed to
+git through the environment and `GIT_ASKPASS`, never through a URL or
+command-line argument. The askpass helper reads the host from git's prompt and
+only returns the token configured for that host. Tokens are not written to
+`state.json` and are not rendered in the UI. Logs do not print them.
 
 Use a fine-grained token with read-only access to the repositories RepoHerder
 should clone. Public repositories do not need a token.
@@ -141,7 +158,7 @@ should clone. Public repositories do not need a token.
 ## Known limitations
 
 - Single admin account; no multi-user roles, 2FA or audit log.
-- GitHub-only URL validation in v1.
+- DNS is checked when a repository is added, not on every sync.
 - No webhook support; checks are interval-based.
 - In-memory sessions are lost on restart.
 - Removing a repository keeps its files unless the operator ticks the explicit

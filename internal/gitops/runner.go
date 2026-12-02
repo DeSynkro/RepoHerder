@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +20,13 @@ import (
 	"time"
 )
 
+// Credential is one host's git username and token. An empty username means
+// the token is sent as the username, which is how Gitea and Forgejo expect it.
+type Credential struct {
+	Username string `json:"username"`
+	Token    string `json:"token"`
+}
+
 var branchPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 
 // Runner executes git for one application. It is safe for concurrent use
@@ -26,14 +34,14 @@ var branchPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 type Runner struct {
 	gitPath          string
 	timeout          time.Duration
-	token            string
+	credentials      map[string]Credential
 	allowedProtocols string
 	askPass          string
 }
 
 // New creates a git runner. allowedProtocols is passed to GIT_ALLOW_PROTOCOL;
 // production uses "https" and tests add "file" so local fixtures work.
-func New(gitPath string, timeout time.Duration, token, allowedProtocols string) *Runner {
+func New(gitPath string, timeout time.Duration, credentials map[string]Credential, allowedProtocols string) *Runner {
 	if strings.TrimSpace(gitPath) == "" {
 		gitPath = "git"
 	}
@@ -44,10 +52,10 @@ func New(gitPath string, timeout time.Duration, token, allowedProtocols string) 
 	runner := &Runner{
 		gitPath:          gitPath,
 		timeout:          timeout,
-		token:            token,
+		credentials:      credentials,
 		allowedProtocols: allowedProtocols,
 	}
-	if token != "" {
+	if len(credentials) > 0 {
 		if executable, err := os.Executable(); err == nil {
 			runner.askPass = executable
 		}
@@ -300,9 +308,9 @@ func (r *Runner) environment() []string {
 	if r.allowedProtocols != "" {
 		env = append(env, "GIT_ALLOW_PROTOCOL="+r.allowedProtocols)
 	}
-	if r.token != "" {
-		env = append(env, "REPOHERDER_GITHUB_TOKEN="+r.token)
-		if r.askPass != "" {
+	if len(r.credentials) > 0 && r.askPass != "" {
+		if encoded, err := json.Marshal(r.credentials); err == nil {
+			env = append(env, "REPOHERDER_CREDENTIALS="+string(encoded))
 			env = append(env, "REPOHERDER_ASKPASS=1", "GIT_ASKPASS="+r.askPass)
 		}
 	}

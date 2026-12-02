@@ -56,7 +56,7 @@ func run() error {
 		return err
 	}
 
-	runner := gitops.New("git", cfg.GitTimeout, cfg.GitHubToken, "https")
+	runner := gitops.New("git", cfg.GitTimeout, credentialsForRunner(cfg), "https")
 	worker := scheduler.New(st, runner, cfg.CheckInterval, cfg.GitTimeout, cfg.MaxConcurrent, logger)
 	if err := worker.Recover(); err != nil {
 		return fmt.Errorf("recover stale sync state: %w", err)
@@ -171,10 +171,21 @@ func newLogger(dataDir string) (*slog.Logger, func(), error) {
 }
 
 func askPass() {
-	prompt := strings.ToLower(strings.Join(os.Args[1:], " "))
-	if strings.Contains(prompt, "username") {
-		fmt.Println("x-access-token")
-		return
+	prompt := strings.Join(os.Args[1:], " ")
+	credentials := gitops.DecodeCredentials(os.Getenv("REPOHERDER_CREDENTIALS"))
+	fmt.Print(gitops.Answer(prompt, credentials))
+}
+
+func credentialsForRunner(cfg config.Config) map[string]gitops.Credential {
+	if len(cfg.HostCredentials) == 0 {
+		return nil
 	}
-	fmt.Println(os.Getenv("REPOHERDER_GITHUB_TOKEN"))
+	credentials := make(map[string]gitops.Credential, len(cfg.HostCredentials))
+	for host, credential := range cfg.HostCredentials {
+		credentials[host] = gitops.Credential{
+			Username: credential.Username,
+			Token:    credential.Token,
+		}
+	}
+	return credentials
 }

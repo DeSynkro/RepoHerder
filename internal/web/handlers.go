@@ -351,6 +351,7 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	branch := strings.TrimSpace(r.FormValue("branch"))
 	category := canonicalCategory(r.FormValue("category"), categoryNames(s.store.Repos()))
 	flat := r.FormValue("flat") == "yes"
+	includeHost := r.FormValue("include_host") == "yes"
 	custom := r.FormValue("custom_dir") == "yes"
 
 	root := s.cfg.DefaultRoot()
@@ -371,8 +372,15 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ref, err := giturl.Parse(rawURL, s.cfg.AllowedHosts)
+	ref, err := giturl.ParseWithOptions(rawURL, giturl.Options{
+		AllowedHosts: s.cfg.AllowedHosts,
+		AllowPrivate: s.cfg.AllowPrivateHosts,
+	})
 	if err != nil {
+		redirectWith(w, r, "/", "", err.Error())
+		return
+	}
+	if err := giturl.ResolveHost(ref.Host, s.cfg.AllowPrivateHosts); err != nil {
 		redirectWith(w, r, "/", "", err.Error())
 		return
 	}
@@ -382,7 +390,7 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		redirectWith(w, r, "/", "", "That custom directory is not allowed.")
 		return
 	}
-	destination, err := storage.SafeJoinLayout(base, category, ref.Owner, ref.Name, flat)
+	destination, err := storage.SafeJoinLayout(base, category, ref.Host, ref.Owner, ref.Name, flat, includeHost)
 	if err != nil {
 		redirectWith(w, r, "/", "", err.Error())
 		return
@@ -403,8 +411,10 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	repo := store.Repo{
 		ID:          newRepoID(),
 		URL:         ref.URL,
+		Host:        ref.Host,
 		Owner:       ref.Owner,
 		Name:        ref.Name,
+		IncludeHost: includeHost,
 		Category:    category,
 		Subdir:      subdir,
 		Flat:        flat,
@@ -618,7 +628,7 @@ func (s *Server) checkoutPath(repo store.Repo) (string, config.Root, error) {
 	if err != nil {
 		return "", config.Root{}, err
 	}
-	expected, err := storage.SafeJoinLayout(base, repo.Category, repo.Owner, repo.Name, repo.Flat)
+	expected, err := storage.SafeJoinLayout(base, repo.Category, repo.Host, repo.Owner, repo.Name, repo.Flat, repo.IncludeHost)
 	if err != nil {
 		return "", config.Root{}, err
 	}

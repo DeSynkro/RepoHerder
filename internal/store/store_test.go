@@ -34,15 +34,17 @@ func TestAddPersistsAcrossOpen(t *testing.T) {
 	dir := t.TempDir()
 	repo := store.Repo{
 		ID:           "abc",
-		URL:          "https://github.com/owner/repo",
-		Owner:        "owner",
+		URL:          "https://gitlab.com/group/subgroup/repo",
+		Host:         "gitlab.com",
+		Owner:        "group/subgroup",
 		Name:         "repo",
+		IncludeHost:  true,
 		Branch:       "main",
 		Category:     "Tools",
 		Subdir:       "My Game",
 		Flat:         true,
 		Root:         filepath.Join(dir, "repos"),
-		Path:         filepath.Join(dir, "repos", "My Game", "Tools", "repo"),
+		Path:         filepath.Join(dir, "repos", "My Game", "Tools", "gitlab.com", "repo"),
 		Status:       "queued",
 		AddedAt:      time.Now().UTC(),
 		LastCommitAt: time.Date(2026, 12, 2, 12, 34, 56, 0, time.UTC),
@@ -66,6 +68,9 @@ func TestAddPersistsAcrossOpen(t *testing.T) {
 	}
 	if got.URL != repo.URL || got.Path != repo.Path || got.Status != "queued" || got.Category != "Tools" || got.Subdir != "My Game" || !got.Flat {
 		t.Fatalf("persisted repo = %+v, want %+v", got, repo)
+	}
+	if got.Host != "gitlab.com" || got.Owner != "group/subgroup" || !got.IncludeHost {
+		t.Fatalf("persisted host fields = %+v", got)
 	}
 	if !got.LastCommitAt.Equal(repo.LastCommitAt) {
 		t.Fatalf("LastCommitAt = %v, want %v", got.LastCommitAt, repo.LastCommitAt)

@@ -6,6 +6,7 @@
     <div class="repo-top">
       <div class="repo-name">
         {{if .Category}}<span class="repo-category">{{.Category}}</span>{{end}}
+        {{if and .Host (ne .Host "github.com")}}<span class="repo-host">{{.Host}}</span>{{end}}
         <a href="{{.URL}}" target="_blank" rel="noreferrer noopener">{{.Owner}}/{{.Name}}</a>
         {{if .Paused}}
         <span class="status status-paused">Paused</span>
@@ -59,7 +60,7 @@
   <p>Try a different owner, repository name or category.</p>
   {{else}}
   <p>No repositories yet.</p>
-  <p>Paste a GitHub link above to get started.</p>
+  <p>Paste a repository link above to get started.</p>
   {{end}}
 </div>
 {{end}}

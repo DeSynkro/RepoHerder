@@ -1,6 +1,8 @@
 # RepoHerder design
 
-RepoHerder keeps local copies of GitHub repositories up to date. You paste a
+RepoHerder keeps local copies of git repositories up to date. GitHub, GitLab
+and Codeberg work out of the box, and self-hosted servers can be enabled with a
+host allowlist. You paste a
 repository URL, choose a storage location, and the app clones it with full
 history. A background scheduler checks the remote on an interval and
 fast-forwards the local checkout when the remote moves.
@@ -25,7 +27,8 @@ fast-forwards the local checkout when the remote moves.
 - Browsing or editing source code.
 - Running CI, builds or deployments.
 - Storing credentials in the database.
-- Managing every forge in v1. The first release is GitHub-only.
+- Managing every forge automatically. Self-hosted servers must be added to the
+  host allowlist by the operator.
 - Managing all branches and tags per repository. V1 keeps a full clone of one
   branch, the repository's default branch unless a branch is supplied.
 
@@ -67,13 +70,19 @@ data/
 repos/              default clone root
   <subdir>/          optional custom-directory prefix
     <category>/      optional category
-      <owner>/
-        <repo>/
-      <repo>/        flat layout, owner folder omitted
+      <host>/        optional host folder (Include host folder)
+        <owner>/
+          <group>/   nested GitLab groups
+          <repo>/
+        <repo>/      flat layout, owner folder omitted
     <owner>/         used when no category is set
       <repo>/
     <repo>/          flat layout without a category
 ```
+
+Host folders are off by default so existing GitHub paths stay
+`repos/owner/repo`. Turning them on gives `repos/host/owner/repo`, which keeps
+the same namespace on two hosts from colliding.
 
 `REPOHERDER_DATA` changes the data directory. `REPOHERDER_ROOTS` is a
 comma-separated list of clone roots. The first root is the default. Without an
@@ -98,15 +107,17 @@ operator deliberately mounted.
   "repos": [
     {
       "id": "8f3a1c2d",
-      "url": "https://github.com/owner/repo",
-      "owner": "owner",
+      "url": "https://gitlab.com/group/subgroup/repo",
+      "host": "gitlab.com",
+      "owner": "group/subgroup",
       "name": "repo",
+      "include_host": true,
       "category": "Tools",
       "subdir": "MyGame",
       "flat": false,
       "branch": "main",
       "root": "/repos",
-      "path": "/repos/Tools/owner/repo",
+      "path": "/repos/Tools/gitlab.com/group/subgroup/repo",
       "added_at": "2026-12-02T10:00:00Z",
       "last_checked_at": "2026-12-02T10:15:00Z",
       "last_updated_at": "2026-12-02T10:15:02Z",
@@ -178,15 +189,18 @@ instead of silently starting empty.
 - First-run admin account, session cookies, CSRF tokens, Origin checks and
   login rate limiting.
 - Repository URLs are HTTPS only. The host must be in `REPOHERDER_ALLOWED_HOSTS`
-  (default `github.com,www.github.com`).
-- Owner and repository names are validated and joined with `filepath.Join`
-  only after a containment check. Existing symlinks in the destination path
-  are rejected.
+  (default `github.com`, `gitlab.com` and `codeberg.org`, with `www.` forms).
+- Hostnames that resolve to loopback, link-local or private addresses are
+  rejected unless `REPOHERDER_ALLOW_PRIVATE_HOSTS=true`.
+- Owner, group and repository names are validated and joined with
+  `filepath.Join` only after a containment check. Existing symlinks in the
+  destination path are rejected.
 - Git runs through `os/exec` with an argument vector, never a shell.
 - Minimal git environment: no terminal prompts, only HTTPS, no LFS smudge, no
   submodules, no system/global config.
-- The GitHub token comes from the environment. It is never written to the
-  state file or rendered in the UI. Logs redact it.
+- Each host's token comes from the environment and is only offered to that
+  host. It is never written to the state file or rendered in the UI. Logs
+  redact it.
 - HTML is rendered with `html/template`; response headers include a strict
   Content-Security-Policy and frame denial.
 - Request bodies are size-limited; login attempts are rate-limited.
@@ -200,7 +214,7 @@ instead of silently starting empty.
   comfortable or compact list. Both preferences are stored in a browser cookie.
 - Change the admin password; a successful change rotates every session.
 - Add form: URL, optional branch, optional category, optional flat layout,
-  storage root.
+  optional host folder, storage root or custom directory.
 - Actions: download the last synced commit as a ZIP, sync now, sync all active
   repositories, pause/resume, remove from RepoHerder.
 - Each card shows the last check (relative), last commit SHA and commit
@@ -221,15 +235,18 @@ instead of silently starting empty.
   refreshes the repository list in place, and the page still works without it.
 - **Default branch only**: a normal checkout with full history. Mirroring all
   branches and tags is a future feature.
-- **GitHub-only v1**: reduces URL validation and SSRF surface. The allowed
-  host list is configurable for future forges.
+- **Host allowlist over forge-specific code**: one HTTPS URL parser handles
+  GitHub, GitLab, Codeberg and self-hosted servers. Nested groups are accepted
+  for self-hosted hosts, while GitHub and Codeberg stay owner/repository only.
+- **Host folder is opt-in**: existing GitHub paths keep their `owner/repo`
+  shape. Users who track the same name on two hosts tick **Include host
+  folder** instead of migrating every checkout.
 - **Remove keeps files by default**: deleting a checkout is opt-in. The delete
-  path is re-derived from the stored root, category, owner and repository, so a
-  tampered state file cannot point it at an arbitrary directory.
+  path is re-derived from the stored root, category, host, owner and repository,
+  so a tampered state file cannot point it at an arbitrary directory.
 
 ## Future ideas
 
-- GitLab and self-hosted Git support with a host allowlist.
 - Optional all-branch mirror mode.
 - Per-repository polling interval.
 - A "repair" action for diverged repositories with an explicit confirmation.

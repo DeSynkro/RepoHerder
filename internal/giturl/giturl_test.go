@@ -1,6 +1,8 @@
 package giturl_test
 
 import (
+	"net"
+	"strings"
 	"testing"
 
 	"github.com/desynkro/repoherder/internal/giturl"
@@ -77,6 +79,133 @@ func TestRejectsUnsafeURLs(t *testing.T) {
 				t.Fatalf("Parse(%q) succeeded with %+v, want error", input, got)
 			}
 		})
+	}
+}
+
+func TestParseGitLabNestedGroup(t *testing.T) {
+	got, err := giturl.Parse("https://gitlab.com/group/subgroup/repo.git", giturl.DefaultHosts)
+	if err != nil {
+		t.Fatalf("Parse returned error: %v", err)
+	}
+	if got.Host != "gitlab.com" || got.Owner != "group/subgroup" || got.Name != "repo" {
+		t.Fatalf("Parse = %+v", got)
+	}
+	if got.URL != "https://gitlab.com/group/subgroup/repo" {
+		t.Fatalf("URL = %q", got.URL)
+	}
+}
+
+func TestParseCodeberg(t *testing.T) {
+	got, err := giturl.Parse("https://codeberg.org/owner/repo", giturl.DefaultHosts)
+	if err != nil {
+		t.Fatalf("Parse returned error: %v", err)
+	}
+	if got.Host != "codeberg.org" {
+		t.Fatalf("Host = %q, want codeberg.org", got.Host)
+	}
+}
+
+func TestParseSelfHostedWithPort(t *testing.T) {
+	allowed := []string{"git.example.com:8443"}
+	got, err := giturl.Parse("https://git.example.com:8443/owner/repo", allowed)
+	if err != nil {
+		t.Fatalf("Parse returned error: %v", err)
+	}
+	if got.Host != "git.example.com:8443" {
+		t.Fatalf("Host = %q, want the port to be preserved", got.Host)
+	}
+
+	if _, err := giturl.Parse("https://git.example.com/owner/repo", allowed); err == nil {
+		t.Fatal("Parse accepted a host without the configured port")
+	}
+}
+
+func TestParseRejectsCopiedBranchViewOnNestedHost(t *testing.T) {
+	allowed := []string{"git.example.com"}
+	for _, input := range []string{
+		"https://git.example.com/owner/repo/tree/main",
+		"https://git.example.com/owner/repo/blob/main/file.go",
+	} {
+		if got, err := giturl.Parse(input, allowed); err == nil {
+			t.Fatalf("Parse(%q) = %+v, want error", input, got)
+		}
+	}
+}
+
+func TestUnsupportedHostMessage(t *testing.T) {
+	_, err := giturl.Parse("https://example.com/owner/repo", []string{"github.com"})
+	if err == nil {
+		t.Fatal("Parse accepted an unsupported host")
+	}
+	if !strings.Contains(err.Error(), "not supported") {
+		t.Fatalf("error = %q, want a \"not supported\" message", err)
+	}
+}
+
+func TestParseRejectsLocalAddressesByDefault(t *testing.T) {
+	for _, input := range []string{
+		"https://127.0.0.1/owner/repo",
+		"https://localhost/owner/repo",
+		"https://10.0.0.5/owner/repo",
+		"https://169.254.169.254/owner/repo",
+	} {
+		host := strings.TrimPrefix(strings.TrimPrefix(input, "https://"), "/")
+		host = strings.Split(host, "/")[0]
+		if _, err := giturl.Parse(input, []string{host}); err == nil {
+			t.Fatalf("Parse(%q) accepted a local address", input)
+		}
+	}
+
+	got, err := giturl.ParseWithOptions("https://127.0.0.1/owner/repo", giturl.Options{
+		AllowedHosts: []string{"127.0.0.1"},
+		AllowPrivate: true,
+	})
+	if err != nil {
+		t.Fatalf("ParseWithOptions with AllowPrivate returned error: %v", err)
+	}
+	if got.Host != "127.0.0.1" {
+		t.Fatalf("Host = %q", got.Host)
+	}
+}
+
+func TestResolveHostBlocksPrivateAddresses(t *testing.T) {
+	restore := giturl.SetLookupIPForTest(func(string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("10.0.0.5")}, nil
+	})
+	defer restore()
+
+	if err := giturl.ResolveHost("git.example.com", false); err == nil {
+		t.Fatal("ResolveHost accepted a private address")
+	}
+	if err := giturl.ResolveHost("git.example.com", true); err != nil {
+		t.Fatalf("ResolveHost with AllowPrivate returned error: %v", err)
+	}
+}
+
+func TestResolveHostAllowsPublicAddresses(t *testing.T) {
+	restore := giturl.SetLookupIPForTest(func(string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("93.184.216.34")}, nil
+	})
+	defer restore()
+
+	if err := giturl.ResolveHost("git.example.com", false); err != nil {
+		t.Fatalf("ResolveHost returned error: %v", err)
+	}
+}
+
+func TestResolveHostSkipsKnownPublicHosts(t *testing.T) {
+	called := false
+	restore := giturl.SetLookupIPForTest(func(string) ([]net.IP, error) {
+		called = true
+		return nil, nil
+	})
+	defer restore()
+
+	if err := giturl.ResolveHost("github.com", false); err != nil {
+		t.Fatalf("ResolveHost returned error: %v", err)
+	}
+	if called {
+		t.Fatal("ResolveHost looked up a built-in public host")
 	}
 }
 
