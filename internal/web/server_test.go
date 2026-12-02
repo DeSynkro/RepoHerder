@@ -638,6 +638,46 @@ func TestDeleteRepoRefusesSymlinkCheckout(t *testing.T) {
 	}
 }
 
+func TestDashboardSortAndCompactPreferences(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	env.addRepo(t, "Tools")
+
+	status, body := env.get(t, "/?sort=name&view=compact")
+	if status != http.StatusOK {
+		t.Fatalf("GET compact dashboard = %d, want 200", status)
+	}
+	if !strings.Contains(body, "repo-list-compact") {
+		t.Fatal("compact view class is missing")
+	}
+	if !strings.Contains(body, `value="name" selected`) {
+		t.Fatal("name sort is not selected")
+	}
+
+	status, body = env.get(t, "/")
+	if status != http.StatusOK {
+		t.Fatalf("GET dashboard = %d, want 200", status)
+	}
+	if !strings.Contains(body, "repo-list-compact") {
+		t.Fatal("compact preference did not persist in the cookie")
+	}
+
+	response, err := env.client.Get(env.server.URL + "/api/repos")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var payload struct {
+		HTML string `json:"html"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(payload.HTML, "repo-list-compact") {
+		t.Fatal("fragment did not keep the compact preference")
+	}
+}
+
 func TestRepoFragmentRequiresAuth(t *testing.T) {
 	env := newTestEnv(t)
 	response, err := env.client.Get(env.server.URL + "/api/repos")

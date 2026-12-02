@@ -1,6 +1,6 @@
 {{define "repoList"}}
 {{if .Repos}}
-<ul class="repo-list">
+<ul class="repo-list{{if .Compact}} repo-list-compact{{end}}">
   {{range .Repos}}
   <li class="repo-card">
     <div class="repo-top">

@@ -52,6 +52,27 @@
     </div>
   </div>
 
+  <div class="repo-toolbar">
+    <form method="get" action="/" class="sort-form">
+      <label for="sort">Sort</label>
+      <select id="sort" name="sort">
+        <option value="category" {{if eq .Sort "category"}}selected{{end}}>Category</option>
+        <option value="owner" {{if eq .Sort "owner"}}selected{{end}}>Owner</option>
+        <option value="name" {{if eq .Sort "name"}}selected{{end}}>Repository name</option>
+        <option value="status" {{if eq .Sort "status"}}selected{{end}}>Status</option>
+        <option value="checked" {{if eq .Sort "checked"}}selected{{end}}>Last checked</option>
+        <option value="updated" {{if eq .Sort "updated"}}selected{{end}}>Last updated</option>
+      </select>
+      <input type="hidden" name="view" value="{{.View}}">
+      <button class="button button-small" type="submit">Apply</button>
+    </form>
+
+    <div class="view-toggle" role="group" aria-label="Repository view">
+      <a class="button button-small {{if not .Compact}}button-primary{{end}}" href="/?sort={{.Sort}}&view=comfortable">Comfortable</a>
+      <a class="button button-small {{if .Compact}}button-primary{{end}}" href="/?sort={{.Sort}}&view=compact">Compact</a>
+    </div>
+  </div>
+
   <div id="repo-list">{{template "repoList" .}}</div>
 </section>
 {{end}}

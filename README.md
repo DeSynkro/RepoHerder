@@ -76,6 +76,12 @@ suggestions. Categories are created on first use and disappear from the
 suggestions when no repository uses them anymore. Matching is
 case-insensitive, so typing `tools` reuses an existing `Tools` category.
 
+### Sorting and compact view
+
+Use the **Sort** control to order by category, owner, repository name, status,
+last check or last update. **Compact** tightens the cards and hides the path.
+Both choices are remembered in the browser.
+
 Private repositories use the `GITHUB_TOKEN` value from `.env`. Public
 repositories do not need a token.
 

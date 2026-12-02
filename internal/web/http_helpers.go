@@ -31,6 +31,9 @@ type pageData struct {
 	Categories  []string
 	Repos       []store.Repo
 	Repo        store.Repo
+	Sort        string
+	View        string
+	Compact     bool
 	Notice      string
 	Error       string
 	Version     string

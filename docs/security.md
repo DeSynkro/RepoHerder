@@ -64,6 +64,8 @@ history is left untouched and marked for manual resolution.
 - Sessions are random 32-byte tokens kept in memory and expire after 12 hours.
   Restarting RepoHerder logs everyone out.
 - Session cookies are `HttpOnly`, `SameSite=Strict` and optionally `Secure`.
+- Sort and view preferences use separate `HttpOnly`, `SameSite=Lax` cookies and
+  contain no sensitive data.
 - Login is limited to five failed attempts per client IP per 15 minutes.
 - Authenticated forms use a per-session CSRF token. Login and setup use a
   double-submit CSRF cookie.

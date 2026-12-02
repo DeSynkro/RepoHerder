@@ -173,14 +173,20 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sortMode, view := s.repoPrefs(r)
+	s.saveRepoPrefs(w, r)
+
 	repos := s.store.Repos()
-	sortRepos(repos)
+	sortRepos(repos, sortMode)
 
 	data := s.baseData(r, "Repositories")
 	data.LoggedIn = true
 	data.CSRF = found.CSRF
 	data.Categories = categoryNames(repos)
 	data.Repos = repos
+	data.Sort = sortMode
+	data.View = view
+	data.Compact = view == viewCompact
 	s.render(w, "index.html", http.StatusOK, data)
 }
 
@@ -204,14 +210,18 @@ func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sortMode, view := s.repoPrefs(r)
 	repos := s.store.Repos()
-	sortRepos(repos)
+	sortRepos(repos, sortMode)
 
 	data := s.baseData(r, "Repositories")
 	data.LoggedIn = true
 	data.CSRF = found.CSRF
 	data.Categories = categoryNames(repos)
 	data.Repos = repos
+	data.Sort = sortMode
+	data.View = view
+	data.Compact = view == viewCompact
 
 	var fragment bytes.Buffer
 	if err := s.pages["index.html"].ExecuteTemplate(&fragment, "repoList", data); err != nil {

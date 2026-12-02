@@ -185,6 +185,8 @@ instead of silently starting empty.
 
 - Server-rendered HTML, CSS only. All actions are normal form posts.
 - Dashboard: add form, repository list, status, last check, path and actions.
+- Sort by category, owner, name, status, last check or last update; choose a
+  comfortable or compact list. Both preferences are stored in a browser cookie.
 - Add form: URL, optional branch, optional category, storage root.
 - Actions: sync now, pause/resume, remove from RepoHerder.
 - Removing a repository keeps its files by default. The confirmation page has

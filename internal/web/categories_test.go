@@ -2,6 +2,7 @@ package web
 
 import (
 	"testing"
+	"time"
 
 	"github.com/desynkro/repoherder/internal/store"
 )
@@ -15,7 +16,7 @@ func TestSortReposByCategoryThenOwnerThenName(t *testing.T) {
 		{Category: "Tools", Owner: "alpha", Name: "b"},
 	}
 
-	sortRepos(repos)
+	sortRepos(repos, sortCategory)
 
 	want := []string{
 		"Media/beta/z",
@@ -28,6 +29,61 @@ func TestSortReposByCategoryThenOwnerThenName(t *testing.T) {
 		got := repo.Category + "/" + repo.Owner + "/" + repo.Name
 		if got != want[index] {
 			t.Fatalf("repo %d = %q, want %q", index, got, want[index])
+		}
+	}
+}
+
+func TestSortReposByOwner(t *testing.T) {
+	repos := []store.Repo{
+		{Category: "Tools", Owner: "zeta", Name: "b"},
+		{Category: "Media", Owner: "alpha", Name: "z"},
+		{Category: "Tools", Owner: "alpha", Name: "a"},
+	}
+	sortRepos(repos, sortOwner)
+
+	want := []string{"alpha/a", "alpha/z", "zeta/b"}
+	for index, repo := range repos {
+		got := repo.Owner + "/" + repo.Name
+		if got != want[index] {
+			t.Fatalf("repo %d = %q, want %q", index, got, want[index])
+		}
+	}
+}
+
+func TestSortReposByUpdated(t *testing.T) {
+	old := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	middle := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	recent := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	repos := []store.Repo{
+		{Owner: "old", Name: "repo", LastUpdatedAt: old},
+		{Owner: "never", Name: "repo"},
+		{Owner: "recent", Name: "repo", LastUpdatedAt: recent},
+		{Owner: "middle", Name: "repo", LastUpdatedAt: middle},
+	}
+	sortRepos(repos, sortUpdated)
+
+	want := []string{"recent", "middle", "old", "never"}
+	for index, repo := range repos {
+		if repo.Owner != want[index] {
+			t.Fatalf("repo %d = %q, want %q", index, repo.Owner, want[index])
+		}
+	}
+}
+
+func TestSortReposByStatusPutsProblemsFirst(t *testing.T) {
+	repos := []store.Repo{
+		{Owner: "ok", Name: "repo", Status: "ok"},
+		{Owner: "error", Name: "repo", Status: "error"},
+		{Owner: "dirty", Name: "repo", Status: "dirty"},
+		{Paused: true, Owner: "paused", Name: "repo", Status: "queued"},
+	}
+	sortRepos(repos, sortStatus)
+
+	want := []string{"error", "dirty", "ok", "paused"}
+	for index, repo := range repos {
+		if repo.Owner != want[index] {
+			t.Fatalf("repo %d = %q, want %q", index, repo.Owner, want[index])
 		}
 	}
 }

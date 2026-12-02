@@ -17,7 +17,7 @@
     }
 
     try {
-      const response = await fetch("/api/repos", {
+      const response = await fetch("/api/repos" + window.location.search, {
         headers: { Accept: "application/json" },
         cache: "no-store",
       });
