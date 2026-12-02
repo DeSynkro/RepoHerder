@@ -472,7 +472,7 @@ All POSTs check Origin/Host and CSRF. Request bodies are capped at 64 KiB. The s
 
 - [ ] **Step 7: Implement add, pause, sync and remove**
 
-Adding validates the URL, root, branch, duplicates and destination, then stores `status=queued` and starts a sync in the background. Removing only removes the record; it never deletes files. Sync starts a background sync. Pause toggles `paused`.
+Adding validates the URL, root, branch, duplicates and destination, then stores `status=queued` and starts a sync in the background. Removing removes the record and keeps files unless the operator ticks the optional delete-checkout box. Sync starts a background sync. Pause toggles `paused`.
 
 - [ ] **Step 8: Add templates and CSS**
 

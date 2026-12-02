@@ -185,10 +185,10 @@ instead of silently starting empty.
 
 - Server-rendered HTML, CSS only. All actions are normal form posts.
 - Dashboard: add form, repository list, status, last check, path and actions.
-- Add form: URL, optional branch, storage root.
+- Add form: URL, optional branch, optional category, storage root.
 - Actions: sync now, pause/resume, remove from RepoHerder.
-- Removing a repository does not delete its files. This is deliberate; the
-  user can remove the directory themselves.
+- Removing a repository keeps its files by default. The confirmation page has
+  an explicit checkbox to delete the local checkout as well.
 - Login, first-run setup and delete confirmation are separate pages.
 - Light and dark themes follow `prefers-color-scheme`.
 
@@ -204,8 +204,9 @@ instead of silently starting empty.
   branches and tags is a future feature.
 - **GitHub-only v1**: reduces URL validation and SSRF surface. The allowed
   host list is configurable for future forges.
-- **Remove does not delete files**: avoids destructive mistakes and keeps the
-  app's file deletion surface small.
+- **Remove keeps files by default**: deleting a checkout is opt-in. The delete
+  path is re-derived from the stored root, category, owner and repository, so a
+  tampered state file cannot point it at an arbitrary directory.
 
 ## Future ideas
 

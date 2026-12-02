@@ -134,7 +134,9 @@ should clone. Public repositories do not need a token.
 - GitHub-only URL validation in v1.
 - No webhook support; checks are interval-based.
 - In-memory sessions are lost on restart.
-- Removing a repository does not delete its files.
+- Removing a repository keeps its files unless the operator ticks the explicit
+  delete-checkout box. That deletion re-derives the path from the configured
+  root and rejects symlinks, mismatched paths and non-directories.
 - No automated repair for diverged or force-pushed histories.
 - No upload, file browser or code execution features, by design.
 

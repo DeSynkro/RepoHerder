@@ -6,8 +6,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -178,6 +182,19 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	data.Categories = categoryNames(repos)
 	data.Repos = repos
 	s.render(w, "index.html", http.StatusOK, data)
+}
+
+func (s *Server) handleHelp(w http.ResponseWriter, r *http.Request) {
+	found, ok := sessionFromContext(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+
+	data := s.baseData(r, "How to use")
+	data.LoggedIn = true
+	data.CSRF = found.CSRF
+	s.render(w, "help.html", http.StatusOK, data)
 }
 
 func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
@@ -379,12 +396,75 @@ func (s *Server) handleDeletePost(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+
+	deleteFiles := r.FormValue("delete_files") == "yes"
+	if deleteFiles {
+		if err := s.deleteCheckout(repo); err != nil {
+			s.logger.Warn("delete checkout refused", "repo", id, "error", err)
+			redirectWith(w, r, "/repos/"+id+"/delete", "", err.Error())
+			return
+		}
+	}
+
 	if _, err := s.store.Remove(id); err != nil {
 		http.Error(w, "could not remove repository", http.StatusInternalServerError)
 		return
 	}
 
-	redirectWith(w, r, "/", fmt.Sprintf("Removed %s/%s from RepoHerder. The local files were left alone.", repo.Owner, repo.Name), "")
+	message := fmt.Sprintf("Removed %s/%s from RepoHerder. The local files were left alone.", repo.Owner, repo.Name)
+	if deleteFiles {
+		message = fmt.Sprintf("Removed %s/%s and deleted the local checkout.", repo.Owner, repo.Name)
+	}
+	redirectWith(w, r, "/", message, "")
+}
+
+// deleteCheckout removes a checkout only when the stored path still matches the
+// configured root and the repo fields. A tampered state file cannot point this
+// at an arbitrary directory.
+func (s *Server) deleteCheckout(repo store.Repo) error {
+	root, ok := findRoot(s.cfg.Roots, repo.Root)
+	if !ok {
+		return fmt.Errorf("refusing to delete: storage root is not configured")
+	}
+
+	expected, err := storage.SafeJoinCategory(root.Path, repo.Category, repo.Owner, repo.Name)
+	if err != nil {
+		return fmt.Errorf("refusing to delete: %w", err)
+	}
+	if filepath.Clean(expected) != filepath.Clean(repo.Path) {
+		return fmt.Errorf("refusing to delete: stored path does not match the repository")
+	}
+
+	info, err := os.Lstat(repo.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("inspect checkout: %w", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("refusing to delete a symlink")
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("refusing to delete a non-directory")
+	}
+
+	if err := os.RemoveAll(repo.Path); err != nil {
+		return fmt.Errorf("delete checkout: %w", err)
+	}
+	removeEmptyParents(repo.Path, root.Path)
+	return nil
+}
+
+func removeEmptyParents(path, root string) {
+	parent := filepath.Dir(path)
+	prefix := root + string(os.PathSeparator)
+	for parent != root && strings.HasPrefix(parent, prefix) {
+		if err := os.Remove(parent); err != nil {
+			return
+		}
+		parent = filepath.Dir(parent)
+	}
 }
 
 func (s *Server) syncOne(id string) {

@@ -34,7 +34,8 @@ one page.
 - **Default branch only**: a normal checkout with full history. All-branch
   mirroring is a separate feature.
 - **GitHub only in v1**: strict URL validation is easier to reason about.
-- **Remove keeps files**: destructive file deletion is left to the operator.
+- **Remove keeps files by default**: the confirmation page offers an explicit
+  delete-checkout checkbox, with the path re-checked before deletion.
 - **Dirty and diverged repositories are never rewritten**: the app reports and
   waits for a person.
 

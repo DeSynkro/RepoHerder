@@ -28,7 +28,7 @@ docker compose up --build
 
 Open <http://localhost:8080> and create the admin password on the first-run
 screen. That is the only required setup step. New checkouts land in `./repos`
-by default.
+by default. The **How to use** link in the header has a short guide.
 
 For a private repository token, a different port, or another clone directory,
 copy `.env.example` to `.env` and edit it first:
@@ -57,8 +57,8 @@ Your state stays in `./data` and your checkouts stay in `./repos`.
 
 The clone starts in the background. The dashboard shows the last check, current
 commit, category, local path and status. **Sync now** checks immediately;
-**Pause** stops the scheduled checks; **Remove** forgets the repository but
-leaves the files on disk.
+**Pause** stops the scheduled checks; **Remove** forgets the repository. The
+confirmation page has an optional checkbox to delete the local checkout too.
 
 ### Categories
 

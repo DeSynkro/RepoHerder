@@ -145,8 +145,30 @@ h2 {
   color: var(--ink);
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .logout-form {
   margin: 0;
+}
+
+.tooltip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  margin-left: 0.2rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: help;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .shell {
@@ -577,6 +599,75 @@ input::placeholder {
   color: var(--ok);
 }
 
+.help-hero {
+  max-width: 760px;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.help-section h2 {
+  margin-bottom: 0.6rem;
+}
+
+.help-section p,
+.help-section ul,
+.help-section ol {
+  margin-bottom: 0.6rem;
+}
+
+.help-section p:last-child,
+.help-section ul:last-child,
+.help-section ol:last-child {
+  margin-bottom: 0;
+}
+
+.help-section pre {
+  overflow-x: auto;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  padding: 0.8rem;
+}
+
+.help-section pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.help-statuses {
+  margin: 0;
+}
+
+.help-statuses div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.6rem;
+  border-top: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+
+.help-statuses div:first-child {
+  border-top: 0;
+}
+
+.help-statuses dt {
+  font-weight: 650;
+}
+
+.help-statuses dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.help-back {
+  margin: 1.2rem 0 0;
+}
+
 .auth-card {
   max-width: 32rem;
   margin: clamp(2rem, 8vw, 5rem) auto;
@@ -597,6 +688,23 @@ input::placeholder {
   background: transparent;
   border: 0;
   padding: 0;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 600;
+}
+
+.checkbox-row input {
+  width: 1.1rem;
+  min-height: 1.1rem;
+  accent-color: var(--danger);
+}
+
+.danger-hint {
+  color: var(--danger);
 }
 
 .cancel {
@@ -635,6 +743,10 @@ input::placeholder {
 
   .add-button {
     width: 100%;
+  }
+
+  .help-grid {
+    grid-template-columns: 1fr;
   }
 
   .repo-meta {

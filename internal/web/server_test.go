@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -164,6 +165,26 @@ func (e *testEnv) setupAndLogin(t *testing.T) {
 	if !strings.Contains(body, "Add a repository") {
 		t.Fatalf("dashboard does not contain the add form:\n%s", body)
 	}
+}
+
+func (e *testEnv) addRepo(t *testing.T, category string) store.Repo {
+	t.Helper()
+	_, body := e.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := e.post(t, "/repos", url.Values{
+		"url":      {"https://github.com/owner/repo"},
+		"root":     {e.cfg.Roots[0].Path},
+		"category": {category},
+		"csrf":     {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos = %d, want 200; body:\n%s", status, body)
+	}
+	repos := e.store.Repos()
+	if len(repos) != 1 {
+		t.Fatalf("repos = %d, want 1", len(repos))
+	}
+	return repos[0]
 }
 
 func TestFirstRunRedirectsToSetup(t *testing.T) {
@@ -452,6 +473,168 @@ func TestPauseRepository(t *testing.T) {
 	got, _ := env.store.Repo(repos[0].ID)
 	if !got.Paused {
 		t.Fatal("repository was not paused")
+	}
+}
+
+func TestHelpPageAndHeaderLink(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, dashboard := env.get(t, "/")
+	if !strings.Contains(dashboard, `href="/help"`) {
+		t.Fatal("dashboard does not link to the help page")
+	}
+
+	status, body := env.get(t, "/help")
+	if status != http.StatusOK {
+		t.Fatalf("GET /help = %d, want 200", status)
+	}
+	if !strings.Contains(body, "How to use") || !strings.Contains(body, "Categories") {
+		t.Fatalf("help page is missing its content:\n%s", body)
+	}
+}
+
+func TestCategoryFieldFollowsBranch(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	branch := strings.Index(body, `id="repo-branch"`)
+	category := strings.Index(body, `id="repo-category"`)
+	if branch < 0 || category < 0 || branch > category {
+		t.Fatal("category field is not to the right of the branch field")
+	}
+	if !strings.Contains(body, "Optional folder between the clone root") {
+		t.Fatal("category tooltip is missing")
+	}
+}
+
+func TestDeletePageShowsDeleteOption(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+
+	status, body := env.get(t, "/repos/"+repo.ID+"/delete")
+	if status != http.StatusOK {
+		t.Fatalf("GET delete page = %d, want 200", status)
+	}
+	if !strings.Contains(body, `name="delete_files"`) {
+		t.Fatal("delete page does not offer to delete the local checkout")
+	}
+}
+
+func TestDeleteRepoKeepsFilesByDefault(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "Tools")
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo.Path, "keep.txt"), []byte("keep"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/"+repo.ID+"/delete", url.Values{"csrf": {csrf}})
+	if status != http.StatusOK {
+		t.Fatalf("POST delete = %d, want 200; body:\n%s", status, body)
+	}
+	if len(env.store.Repos()) != 0 {
+		t.Fatal("repository was not removed from state")
+	}
+	if _, err := os.Stat(repo.Path); err != nil {
+		t.Fatalf("checkout was deleted without the checkbox: %v", err)
+	}
+}
+
+func TestDeleteRepoDeletesFilesWhenRequested(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "Tools")
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo.Path, "delete.txt"), []byte("delete"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/"+repo.ID+"/delete", url.Values{
+		"csrf":         {csrf},
+		"delete_files": {"yes"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST delete = %d, want 200; body:\n%s", status, body)
+	}
+	if len(env.store.Repos()) != 0 {
+		t.Fatal("repository was not removed from state")
+	}
+	if _, err := os.Stat(repo.Path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("checkout still exists: %v", err)
+	}
+}
+
+func TestDeleteRepoRefusesMismatchedPath(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "Tools")
+
+	outside := t.TempDir()
+	outsidePath := filepath.Join(outside, "repo")
+	if err := os.MkdirAll(outsidePath, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outsidePath, "keep.txt"), []byte("keep"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.Path = outsidePath
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos/"+repo.ID+"/delete", url.Values{
+		"csrf":         {csrf},
+		"delete_files": {"yes"},
+	})
+	if _, ok := env.store.Repo(repo.ID); !ok {
+		t.Fatal("repository was removed despite a refused path")
+	}
+	if _, err := os.Stat(filepath.Join(outsidePath, "keep.txt")); err != nil {
+		t.Fatalf("outside directory was deleted: %v", err)
+	}
+}
+
+func TestDeleteRepoRefusesSymlinkCheckout(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "Tools")
+
+	outside := t.TempDir()
+	if err := os.MkdirAll(filepath.Dir(repo.Path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, repo.Path); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos/"+repo.ID+"/delete", url.Values{
+		"csrf":         {csrf},
+		"delete_files": {"yes"},
+	})
+	if _, ok := env.store.Repo(repo.ID); !ok {
+		t.Fatal("repository was removed despite a symlink checkout")
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Fatalf("symlink target was deleted: %v", err)
 	}
 }
 
