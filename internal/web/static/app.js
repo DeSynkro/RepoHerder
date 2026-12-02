@@ -22,6 +22,25 @@
   let currentView = list.dataset.view || "comfortable";
   let currentQuery = list.dataset.query || "";
 
+  function localizeTimes(root) {
+    for (const element of root.querySelectorAll("time[datetime]")) {
+      const value = element.getAttribute("datetime");
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        continue;
+      }
+      element.textContent = date.toLocaleString(undefined, {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        timeZoneName: "short",
+      });
+    }
+  }
+
   function updateURL(sort, view, query) {
     const url = new URL(window.location.href);
     url.searchParams.set("sort", sort);
@@ -97,6 +116,7 @@
       count.textContent = data.count;
       if (data.html !== lastHTML) {
         list.innerHTML = data.html;
+        localizeTimes(list);
         lastHTML = data.html;
       }
       if (updateControlsAndURL) {
@@ -169,6 +189,8 @@
       start();
     }
   });
+
+  localizeTimes(document);
 
   if (!document.hidden) {
     start();

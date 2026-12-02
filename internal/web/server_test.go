@@ -896,6 +896,7 @@ func TestDashboardShowsLastSyncedTimestamp(t *testing.T) {
 	checked := time.Date(2026, 12, 2, 12, 34, 56, 0, time.UTC)
 	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
 		current.LastUpdatedAt = checked
+		current.LastCommitAt = checked
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -904,8 +905,14 @@ func TestDashboardShowsLastSyncedTimestamp(t *testing.T) {
 	if !strings.Contains(body, "Last synced") {
 		t.Fatal("last synced label is missing")
 	}
+	if !strings.Contains(body, "Last commit") {
+		t.Fatal("last commit label is missing")
+	}
 	if !strings.Contains(body, "2026") {
-		t.Fatal("last synced timestamp is missing")
+		t.Fatal("timestamp is missing")
+	}
+	if !strings.Contains(body, `datetime="2026-12-02T12:34:56Z"`) {
+		t.Fatal("machine-readable commit timestamp is missing")
 	}
 	if !strings.Contains(body, "Checks every 15m") {
 		t.Fatal("check interval note is missing")

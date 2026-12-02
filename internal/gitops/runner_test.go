@@ -174,6 +174,37 @@ func TestFastForwardRefusesDivergedHistory(t *testing.T) {
 	}
 }
 
+func TestHeadInfoReturnsCommitTimestamp(t *testing.T) {
+	repo := newTestRepo(t)
+	runner := newRunner()
+	dest := filepath.Join(t.TempDir(), "clone")
+
+	head, err := runner.Clone(testContext(t), repo.Bare, "main", dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gotHead, gotTime, err := runner.HeadInfo(testContext(t), dest)
+	if err != nil {
+		t.Fatalf("HeadInfo returned error: %v", err)
+	}
+	if gotHead != head {
+		t.Fatalf("HeadInfo head = %q, want %q", gotHead, head)
+	}
+	if gotTime.IsZero() {
+		t.Fatal("HeadInfo returned a zero commit timestamp")
+	}
+
+	raw := strings.TrimSpace(runGit(t, dest, "show", "-s", "--format=%aI", "HEAD"))
+	want, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		t.Fatalf("parse expected commit time: %v", err)
+	}
+	if !gotTime.Equal(want) {
+		t.Fatalf("HeadInfo time = %v, want %v", gotTime, want)
+	}
+}
+
 func TestArchiveZipStreamsTrackedFiles(t *testing.T) {
 	repo := newTestRepo(t)
 	runner := newRunner()

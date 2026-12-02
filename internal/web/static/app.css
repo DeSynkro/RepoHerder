@@ -635,6 +635,12 @@ input::placeholder {
   overflow-wrap: anywhere;
 }
 
+.repo-meta time {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .repo-message {
   margin: 0.8rem 0 0;
   border-left: 3px solid var(--warn);

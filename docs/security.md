@@ -66,6 +66,8 @@ history is left untouched and marked for manual resolution.
 - Session cookies are `HttpOnly`, `SameSite=Strict` and optionally `Secure`.
 - Sort and view preferences use separate `HttpOnly`, `SameSite=Lax` cookies and
   contain no sensitive data.
+- Absolute timestamps are formatted in the browser with `toLocaleString()`. The
+  browser's timezone and locale are not sent to the server.
 - Login is limited to five failed attempts per client IP per 15 minutes.
 - Changing the password requires the current password, rotates every session,
   and issues a fresh session cookie to the current browser.

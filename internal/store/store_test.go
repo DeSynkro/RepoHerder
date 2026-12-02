@@ -33,16 +33,17 @@ func TestOpenCreatesState(t *testing.T) {
 func TestAddPersistsAcrossOpen(t *testing.T) {
 	dir := t.TempDir()
 	repo := store.Repo{
-		ID:       "abc",
-		URL:      "https://github.com/owner/repo",
-		Owner:    "owner",
-		Name:     "repo",
-		Branch:   "main",
-		Category: "Tools",
-		Root:     filepath.Join(dir, "repos"),
-		Path:     filepath.Join(dir, "repos", "Tools", "owner", "repo"),
-		Status:   "queued",
-		AddedAt:  time.Now().UTC(),
+		ID:           "abc",
+		URL:          "https://github.com/owner/repo",
+		Owner:        "owner",
+		Name:         "repo",
+		Branch:       "main",
+		Category:     "Tools",
+		Root:         filepath.Join(dir, "repos"),
+		Path:         filepath.Join(dir, "repos", "Tools", "owner", "repo"),
+		Status:       "queued",
+		AddedAt:      time.Now().UTC(),
+		LastCommitAt: time.Date(2026, 12, 2, 12, 34, 56, 0, time.UTC),
 	}
 
 	s, err := store.Open(dir)
@@ -63,6 +64,9 @@ func TestAddPersistsAcrossOpen(t *testing.T) {
 	}
 	if got.URL != repo.URL || got.Path != repo.Path || got.Status != "queued" || got.Category != "Tools" {
 		t.Fatalf("persisted repo = %+v, want %+v", got, repo)
+	}
+	if !got.LastCommitAt.Equal(repo.LastCommitAt) {
+		t.Fatalf("LastCommitAt = %v, want %v", got.LastCommitAt, repo.LastCommitAt)
 	}
 }
 

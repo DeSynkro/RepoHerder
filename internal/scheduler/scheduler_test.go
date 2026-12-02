@@ -17,11 +17,13 @@ import (
 type fakeGit struct {
 	mu sync.Mutex
 
-	defaultBranch string
-	remoteHead    string
-	localHead     string
-	clean         bool
-	workTree      bool
+	defaultBranch  string
+	remoteHead     string
+	localHead      string
+	localCommitAt  time.Time
+	remoteCommitAt time.Time
+	clean          bool
+	workTree       bool
 
 	remoteErr error
 	fetchErr  error
@@ -35,13 +37,16 @@ type fakeGit struct {
 }
 
 func newFakeGit() *fakeGit {
+	commitAt := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	return &fakeGit{
-		defaultBranch: "main",
-		remoteHead:    "same",
-		localHead:     "same",
-		clean:         true,
-		workTree:      true,
-		calls:         make(map[string]int),
+		defaultBranch:  "main",
+		remoteHead:     "same",
+		localHead:      "same",
+		localCommitAt:  commitAt,
+		remoteCommitAt: commitAt.Add(time.Hour),
+		clean:          true,
+		workTree:       true,
+		calls:          make(map[string]int),
 	}
 }
 
@@ -81,16 +86,17 @@ func (f *fakeGit) Clone(context.Context, string, string, string) (string, error)
 	f.mu.Lock()
 	f.workTree = true
 	f.localHead = f.remoteHead
+	f.localCommitAt = f.remoteCommitAt
 	head := f.localHead
 	f.mu.Unlock()
 	return head, nil
 }
 
-func (f *fakeGit) Head(context.Context, string) (string, error) {
-	f.record("Head")
+func (f *fakeGit) HeadInfo(context.Context, string) (string, time.Time, error) {
+	f.record("HeadInfo")
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.localHead, nil
+	return f.localHead, f.localCommitAt, nil
 }
 
 func (f *fakeGit) CurrentBranch(context.Context, string) (string, error) {
@@ -117,6 +123,7 @@ func (f *fakeGit) FastForward(context.Context, string, string) error {
 	}
 	f.mu.Lock()
 	f.localHead = f.remoteHead
+	f.localCommitAt = f.remoteCommitAt
 	f.mu.Unlock()
 	return nil
 }
@@ -173,6 +180,9 @@ func TestRunOnceSkipsUnchangedRepository(t *testing.T) {
 	if got.LastCommit != "same" {
 		t.Fatalf("last commit = %q, want same", got.LastCommit)
 	}
+	if !got.LastCommitAt.Equal(fake.localCommitAt) {
+		t.Fatalf("last commit time = %v, want %v", got.LastCommitAt, fake.localCommitAt)
+	}
 	if fake.count("Fetch") != 0 || fake.count("FastForward") != 0 {
 		t.Fatalf("unchanged repo fetched: fetch=%d ff=%d", fake.count("Fetch"), fake.count("FastForward"))
 	}
@@ -195,6 +205,9 @@ func TestRunOnceUpdatesChangedRepository(t *testing.T) {
 	}
 	if got.LastCommit != "remote-new" {
 		t.Fatalf("last commit = %q, want remote-new", got.LastCommit)
+	}
+	if !got.LastCommitAt.Equal(fake.remoteCommitAt) {
+		t.Fatalf("last commit time = %v, want %v", got.LastCommitAt, fake.remoteCommitAt)
 	}
 	if fake.count("Fetch") != 1 || fake.count("FastForward") != 1 {
 		t.Fatalf("changed repo did not fetch/ff: fetch=%d ff=%d", fake.count("Fetch"), fake.count("FastForward"))
@@ -235,6 +248,9 @@ func TestRunOnceClonesMissingRepository(t *testing.T) {
 	}
 	if got.LastCommit != "cloned-head" {
 		t.Fatalf("last commit = %q, want cloned-head", got.LastCommit)
+	}
+	if !got.LastCommitAt.Equal(fake.remoteCommitAt) {
+		t.Fatalf("last commit time = %v, want %v", got.LastCommitAt, fake.remoteCommitAt)
 	}
 	if fake.count("Clone") != 1 {
 		t.Fatalf("clone count = %d, want 1", fake.count("Clone"))

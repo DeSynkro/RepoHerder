@@ -139,15 +139,27 @@ func (r *Runner) Clone(ctx context.Context, url, branch, dest string) (string, e
 
 // Head returns the current commit of a working tree.
 func (r *Runner) Head(ctx context.Context, path string) (string, error) {
-	output, err := r.run(ctx, "-C", path, "rev-parse", "HEAD")
+	head, _, err := r.HeadInfo(ctx, path)
+	return head, err
+}
+
+// HeadInfo returns the current commit and its author timestamp. The author date
+// is the time the commit was made; the committer date can differ after a
+// rebase or cherry-pick.
+func (r *Runner) HeadInfo(ctx context.Context, path string) (string, time.Time, error) {
+	output, err := r.run(ctx, "-C", path, "show", "-s", "--format=%H%x00%aI", "HEAD")
 	if err != nil {
-		return "", err
+		return "", time.Time{}, err
 	}
-	head := strings.TrimSpace(output)
-	if head == "" {
-		return "", fmt.Errorf("git returned an empty HEAD")
+	parts := strings.SplitN(strings.TrimSpace(output), "\x00", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return "", time.Time{}, fmt.Errorf("git returned an unexpected commit format")
 	}
-	return head, nil
+	committedAt, err := time.Parse(time.RFC3339, parts[1])
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("parse commit timestamp: %w", err)
+	}
+	return parts[0], committedAt, nil
 }
 
 // CurrentBranch returns the checked-out branch, or an error for a detached

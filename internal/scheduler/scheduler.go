@@ -25,7 +25,7 @@ type Git interface {
 	DefaultBranch(ctx context.Context, url string) (string, error)
 	RemoteHead(ctx context.Context, url, branch string) (string, error)
 	Clone(ctx context.Context, url, branch, dest string) (string, error)
-	Head(ctx context.Context, path string) (string, error)
+	HeadInfo(ctx context.Context, path string) (string, time.Time, error)
 	CurrentBranch(ctx context.Context, path string) (string, error)
 	IsClean(ctx context.Context, path string) (bool, error)
 	Fetch(ctx context.Context, path string) error
@@ -192,7 +192,10 @@ func (s *Scheduler) clone(ctx context.Context, repo store.Repo, now time.Time) e
 		branch = resolved
 	}
 
-	head, err := s.git.Clone(ctx, repo.URL, branch, repo.Path)
+	if _, err := s.git.Clone(ctx, repo.URL, branch, repo.Path); err != nil {
+		return s.fail(repo, now, "error", err)
+	}
+	head, commitAt, err := s.git.HeadInfo(ctx, repo.Path)
 	if err != nil {
 		return s.fail(repo, now, "error", err)
 	}
@@ -202,6 +205,7 @@ func (s *Scheduler) clone(ctx context.Context, repo store.Repo, now time.Time) e
 		current.Status = "ok"
 		current.Message = ""
 		current.LastCommit = head
+		current.LastCommitAt = commitAt
 		current.LastCheckedAt = now
 		current.LastUpdatedAt = now
 		current.Failures = 0
@@ -228,12 +232,12 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 		return s.fail(repo, now, "unreachable", err)
 	}
 
-	localHead, err := s.git.Head(ctx, repo.Path)
+	localHead, commitAt, err := s.git.HeadInfo(ctx, repo.Path)
 	if err != nil {
 		return s.fail(repo, now, "error", err)
 	}
 	if remoteHead == localHead {
-		return s.record(repo, branch, localHead, now, "ok", "")
+		return s.record(repo, branch, localHead, commitAt, now, "ok", "")
 	}
 
 	clean, err := s.git.IsClean(ctx, repo.Path)
@@ -244,7 +248,7 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 		if err := s.git.Fetch(ctx, repo.Path); err != nil {
 			return s.fail(repo, now, "error", err)
 		}
-		return s.record(repo, branch, localHead, now, "dirty", "local changes; fetched only")
+		return s.record(repo, branch, localHead, commitAt, now, "dirty", "local changes; fetched only")
 	}
 
 	if err := s.git.Fetch(ctx, repo.Path); err != nil {
@@ -253,10 +257,10 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 	if err := s.git.FastForward(ctx, repo.Path, branch); err != nil {
 		// A refused fast-forward is not a transient network error. Keep the
 		// checkout exactly as it is and wait for a person to resolve it.
-		return s.record(repo, branch, localHead, now, "diverged", "fast-forward refused; resolve manually")
+		return s.record(repo, branch, localHead, commitAt, now, "diverged", "fast-forward refused; resolve manually")
 	}
 
-	head, err := s.git.Head(ctx, repo.Path)
+	head, commitAt, err := s.git.HeadInfo(ctx, repo.Path)
 	if err != nil {
 		return s.fail(repo, now, "error", err)
 	}
@@ -265,6 +269,7 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 		current.Status = "updated"
 		current.Message = ""
 		current.LastCommit = head
+		current.LastCommitAt = commitAt
 		current.LastCheckedAt = now
 		current.LastUpdatedAt = now
 		current.Failures = 0
@@ -281,12 +286,13 @@ func (s *Scheduler) setStatus(id, status, message string, now time.Time) error {
 	})
 }
 
-func (s *Scheduler) record(repo store.Repo, branch, head string, now time.Time, status, message string) error {
+func (s *Scheduler) record(repo store.Repo, branch, head string, commitAt, now time.Time, status, message string) error {
 	return s.update(repo.ID, func(current *store.Repo) {
 		current.Branch = branch
 		current.Status = status
 		current.Message = message
 		current.LastCommit = head
+		current.LastCommitAt = commitAt
 		current.LastCheckedAt = now
 		current.Failures = 0
 		current.NextCheckAt = now.Add(s.interval)

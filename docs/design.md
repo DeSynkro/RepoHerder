@@ -102,6 +102,7 @@ operator deliberately mounted.
       "last_checked_at": "2026-12-02T10:15:00Z",
       "last_updated_at": "2026-12-02T10:15:02Z",
       "last_commit": "abc1234",
+      "last_commit_at": "2026-12-02T12:34:56Z",
       "status": "ok",
       "message": "",
       "failures": 0,
@@ -192,8 +193,9 @@ instead of silently starting empty.
 - Add form: URL, optional branch, optional category, storage root.
 - Actions: download the last synced commit as a ZIP, sync now, sync all active
   repositories, pause/resume, remove from RepoHerder.
-- Each card shows the last check (relative), last commit and last synced
-  timestamp.
+- Each card shows the last check (relative), last commit SHA and commit
+  timestamp, and the last synced timestamp. Absolute timestamps are rendered as
+  `<time>` values and converted to the browser's local timezone.
 - Removing a repository keeps its files by default. The confirmation page has
   an explicit checkbox to delete the local checkout as well.
 - Login, first-run setup and delete confirmation are separate pages.

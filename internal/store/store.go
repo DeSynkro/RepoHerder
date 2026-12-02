@@ -43,6 +43,7 @@ type Repo struct {
 	LastCheckedAt time.Time `json:"last_checked_at"`
 	LastUpdatedAt time.Time `json:"last_updated_at"`
 	LastCommit    string    `json:"last_commit"`
+	LastCommitAt  time.Time `json:"last_commit_at"`
 	Status        string    `json:"status"`
 	Message       string    `json:"message"`
 	Failures      int       `json:"failures"`

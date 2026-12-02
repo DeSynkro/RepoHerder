@@ -56,7 +56,9 @@ Your state stays in `./data` and your checkouts stay in `./repos`.
 6. Submit the form.
 
 The clone starts in the background. The dashboard shows the last check, current
-commit, category, local path and status. **Sync now** checks immediately;
+commit, commit timestamp, last synced time, category, local path and status.
+Timestamps are displayed in your browser's local timezone. **Sync now** checks
+immediately;
 **Pause** stops the scheduled checks; **Sync all** checks every active
 repository at once; the **Download** icon saves the last synced commit as a
 ZIP; **Remove** forgets the repository. The confirmation page has an optional

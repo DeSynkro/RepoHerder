@@ -18,8 +18,16 @@
 
     <dl class="repo-meta">
       <div><dt>Last check</dt><dd>{{if .LastCheckedAt.IsZero}}never{{else}}{{timeAgo .LastCheckedAt}}{{end}}</dd></div>
-      <div><dt>Last commit</dt><dd>{{if .LastCommit}}<code>{{shortCommit .LastCommit}}</code>{{else}}—{{end}}</dd></div>
-      <div><dt>Last synced</dt><dd>{{formatTime .LastUpdatedAt}}</dd></div>
+      <div>
+        <dt>Last commit</dt>
+        <dd>
+          {{if .LastCommit}}<code>{{shortCommit .LastCommit}}</code>{{if not (.LastCommitAt.IsZero)}}<time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}{{else}}—{{end}}
+        </dd>
+      </div>
+      <div>
+        <dt>Last synced</dt>
+        <dd>{{if .LastUpdatedAt.IsZero}}never{{else}}<time datetime="{{isoTime .LastUpdatedAt}}">{{formatTime .LastUpdatedAt}}</time>{{end}}</dd>
+      </div>
       <div><dt>Path</dt><dd><code class="path">{{.Path}}</code></dd></div>
     </dl>
 

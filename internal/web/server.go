@@ -134,6 +134,7 @@ func parseTemplates() map[string]*template.Template {
 		"statusClass": statusClass,
 		"timeAgo":     timeAgo,
 		"formatTime":  formatTime,
+		"isoTime":     isoTime,
 		"shortCommit": shortCommit,
 	}
 
@@ -194,6 +195,13 @@ func formatTime(value time.Time) string {
 		return "never"
 	}
 	return value.Local().Format(timestampLayout)
+}
+
+func isoTime(value time.Time) string {
+	if value.IsZero() {
+		return ""
+	}
+	return value.Format(time.RFC3339)
 }
 
 func intervalLabel(value time.Duration) string {
