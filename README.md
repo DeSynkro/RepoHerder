@@ -105,6 +105,7 @@ write to the host directory. Set `PUID` and `PGID` in `.env` to match its owner.
 | `REPOHERDER_CHECK_INTERVAL` | `15m` | How often repositories are checked |
 | `REPOHERDER_ROOTS` | `/data/repos` | Comma-separated clone roots |
 | `REPOHERDER_ALLOWED_HOSTS` | `github.com,www.github.com` | Accepted repository hosts |
+| `REPOHERDER_PUBLIC_URL` | empty | Browser-facing URL when a proxy or tunnel changes `Host` |
 | `REPOHERDER_SECURE_COOKIES` | `false` | Set `true` when serving over HTTPS |
 
 `REPOHERDER_GIT_TIMEOUT`, `REPOHERDER_MAX_CONCURRENT` and `TZ` are also

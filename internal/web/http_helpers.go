@@ -137,18 +137,74 @@ func (s *Server) checkAuthCSRF(w http.ResponseWriter, r *http.Request) (session,
 
 func (s *Server) sameOrigin(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
-	if origin != "" {
-		parsed, err := url.Parse(origin)
-		return err == nil && strings.EqualFold(parsed.Host, r.Host)
-	}
 	referer := r.Header.Get("Referer")
-	if referer != "" {
-		parsed, err := url.Parse(referer)
-		return err == nil && strings.EqualFold(parsed.Host, r.Host)
+	secFetchSite := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site")))
+
+	allowed := []string{r.Host}
+	if s.cfg.PublicURL != "" {
+		if parsed, err := url.Parse(s.cfg.PublicURL); err == nil {
+			allowed = append(allowed, parsed.Host)
+		}
 	}
+
+	if origin != "" {
+		// Browsers use "null" for opaque origins, for example a sandboxed
+		// preview frame. The CSRF token is still required, and a cross-site
+		// page cannot read it, so accepting it here does not bypass CSRF.
+		if strings.EqualFold(origin, "null") {
+			return true
+		}
+		if parsed, err := url.Parse(origin); err == nil && originHostAllowed(parsed.Host, allowed) {
+			return true
+		}
+		// A browser that says the request is same-origin has already made the
+		// same decision for us. This also covers a local proxy or port forward
+		// that rewrites Host but preserves the browser headers.
+		if secFetchSite == "same-origin" {
+			return true
+		}
+		if referer != "" {
+			if parsed, err := url.Parse(referer); err == nil && originHostAllowed(parsed.Host, allowed) {
+				return true
+			}
+		}
+		s.logOriginMismatch(r)
+		return false
+	}
+
+	if referer != "" {
+		if parsed, err := url.Parse(referer); err == nil && originHostAllowed(parsed.Host, allowed) {
+			return true
+		}
+		s.logOriginMismatch(r)
+		return false
+	}
+
 	// Non-browser clients (curl, tests) do not send either header. They still
 	// need a valid CSRF token, so this is not a bypass.
 	return true
+}
+
+func originHostAllowed(host string, allowed []string) bool {
+	for _, candidate := range allowed {
+		if strings.EqualFold(strings.TrimSpace(candidate), host) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) logOriginMismatch(r *http.Request) {
+	if s.logger == nil {
+		return
+	}
+	s.logger.Warn(
+		"origin check failed",
+		"host", r.Host,
+		"origin", r.Header.Get("Origin"),
+		"referer", r.Header.Get("Referer"),
+		"sec_fetch_site", r.Header.Get("Sec-Fetch-Site"),
+	)
 }
 
 func parseForm(w http.ResponseWriter, r *http.Request) bool {

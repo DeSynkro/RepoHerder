@@ -5,6 +5,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -27,6 +28,7 @@ type Config struct {
 	GitHubToken   string
 	AllowedHosts  []string
 	SecureCookies bool
+	PublicURL     string
 }
 
 // Load reads configuration through getenv. Passing os.Getenv in production and
@@ -83,6 +85,11 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
+	publicURL, err := publicURLValue(getenv("REPOHERDER_PUBLIC_URL"))
+	if err != nil {
+		return Config{}, err
+	}
+
 	return Config{
 		DataDir:       dataDir,
 		Addr:          defaultString(getenv("REPOHERDER_ADDR"), ":8080"),
@@ -93,7 +100,35 @@ func Load(getenv func(string) string) (Config, error) {
 		GitHubToken:   getenv("REPOHERDER_GITHUB_TOKEN"),
 		AllowedHosts:  allowedHosts,
 		SecureCookies: secureCookies,
+		PublicURL:     publicURL,
 	}, nil
+}
+
+// publicURLValue validates the optional URL the browser uses to reach the UI.
+// It is only the origin: scheme and host, with no path or query.
+func publicURLValue(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("REPOHERDER_PUBLIC_URL must be a URL: %w", err)
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return "", fmt.Errorf("REPOHERDER_PUBLIC_URL must use http or https")
+	}
+	if parsed.Host == "" || parsed.User != nil {
+		return "", fmt.Errorf("REPOHERDER_PUBLIC_URL must contain a host")
+	}
+	if parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+		return "", fmt.Errorf("REPOHERDER_PUBLIC_URL must not contain a query or fragment")
+	}
+	if parsed.Path != "" && parsed.Path != "/" {
+		return "", fmt.Errorf("REPOHERDER_PUBLIC_URL must be an origin, not a path")
+	}
+	return strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host), nil
 }
 
 // DefaultRoot is the root selected when the operator does not choose one.

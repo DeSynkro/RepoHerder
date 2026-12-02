@@ -48,6 +48,40 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.SecureCookies {
 		t.Fatal("SecureCookies should default to false")
 	}
+	if cfg.PublicURL != "" {
+		t.Fatalf("PublicURL = %q, want empty", cfg.PublicURL)
+	}
+}
+
+func TestLoadPublicURL(t *testing.T) {
+	cases := map[string]string{
+		"http://localhost:8080":        "http://localhost:8080",
+		"https://Repo.Example.com/":    "https://repo.example.com",
+		"https://repo.example.com:443": "https://repo.example.com:443",
+	}
+	for input, want := range cases {
+		cfg, err := config.Load(env(map[string]string{"REPOHERDER_PUBLIC_URL": input}))
+		if err != nil {
+			t.Fatalf("Load(%q) returned error: %v", input, err)
+		}
+		if cfg.PublicURL != want {
+			t.Fatalf("PublicURL = %q, want %q", cfg.PublicURL, want)
+		}
+	}
+
+	bad := []string{
+		"ftp://repo.example.com",
+		"https://repo.example.com/path",
+		"https://repo.example.com?x=1",
+		"https://repo.example.com#fragment",
+		"https://user@repo.example.com",
+		"repo.example.com",
+	}
+	for _, input := range bad {
+		if _, err := config.Load(env(map[string]string{"REPOHERDER_PUBLIC_URL": input})); err == nil {
+			t.Fatalf("Load accepted invalid public URL %q", input)
+		}
+	}
 }
 
 func TestLoadRoots(t *testing.T) {

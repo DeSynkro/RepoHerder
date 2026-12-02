@@ -66,7 +66,10 @@ history is left untouched and marked for manual resolution.
 - Authenticated forms use a per-session CSRF token. Login and setup use a
   double-submit CSRF cookie.
 - POST requests with an `Origin` or `Referer` header must match the request
-  host.
+  host, the configured `REPOHERDER_PUBLIC_URL`, or a browser
+  `Sec-Fetch-Site: same-origin` signal.
+- An opaque `Origin: null` is accepted only because the request still has to
+  carry a valid CSRF token; a cross-site page cannot read that token.
 
 The login limiter uses `RemoteAddr`. Behind a reverse proxy, every client may
 appear to be the proxy. Use proxy-level rate limiting if that matters.
