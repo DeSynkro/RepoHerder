@@ -205,14 +205,23 @@ func (e *testEnv) addRepo(t *testing.T, category string) store.Repo {
 
 func (e *testEnv) addRepoURL(t *testing.T, repoURL, category string) store.Repo {
 	t.Helper()
+	return e.addRepoLayout(t, repoURL, category, false)
+}
+
+func (e *testEnv) addRepoLayout(t *testing.T, repoURL, category string, flat bool) store.Repo {
+	t.Helper()
 	_, body := e.get(t, "/")
 	csrf := extractCSRF(t, body)
-	status, body := e.post(t, "/repos", url.Values{
+	values := url.Values{
 		"url":      {repoURL},
 		"root":     {e.cfg.Roots[0].Path},
 		"category": {category},
 		"csrf":     {csrf},
-	})
+	}
+	if flat {
+		values.Set("flat", "yes")
+	}
+	status, body := e.post(t, "/repos", values)
 	if status != http.StatusOK {
 		t.Fatalf("POST /repos = %d, want 200; body:\n%s", status, body)
 	}
@@ -361,6 +370,54 @@ func TestAddRepoAddsQueuedRepository(t *testing.T) {
 	case <-env.syncer.called:
 	case <-time.After(2 * time.Second):
 		t.Fatal("scheduler was not triggered")
+	}
+}
+
+func TestAddRepoFlatLayout(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, `name="flat"`) || !strings.Contains(body, "skip the owner folder") {
+		t.Fatal("flat layout checkbox is missing")
+	}
+
+	repo := env.addRepoLayout(t, "https://github.com/owner/repo", "", true)
+	if !repo.Flat {
+		t.Fatal("Flat = false, want true")
+	}
+	if repo.Path != filepath.Join(env.cfg.Roots[0].Path, "repo") {
+		t.Fatalf("Path = %q, want flat repo path", repo.Path)
+	}
+}
+
+func TestAddRepoFlatWithCategory(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	repo := env.addRepoLayout(t, "https://github.com/owner/repo", "Tools", true)
+	if repo.Path != filepath.Join(env.cfg.Roots[0].Path, "Tools", "repo") {
+		t.Fatalf("Path = %q, want category/repo", repo.Path)
+	}
+}
+
+func TestAddRepoFlatRejectsNameCollision(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	env.addRepoLayout(t, "https://github.com/alpha/repo", "", true)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	env.post(t, "/repos", url.Values{
+		"url":  {"https://github.com/beta/repo"},
+		"root": {env.cfg.Roots[0].Path},
+		"flat": {"yes"},
+		"csrf": {csrf},
+	})
+
+	if len(env.store.Repos()) != 1 {
+		t.Fatalf("repos = %d, want 1 after a flat path collision", len(env.store.Repos()))
 	}
 }
 
@@ -1004,6 +1061,27 @@ func TestDownloadRepo(t *testing.T) {
 	}
 	if env.archive.count() != 1 {
 		t.Fatalf("archive calls = %d, want 1", env.archive.count())
+	}
+	if env.archive.path != repo.Path {
+		t.Fatalf("archive path = %q, want %q", env.archive.path, repo.Path)
+	}
+}
+
+func TestDownloadFlatRepo(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepoLayout(t, "https://github.com/owner/repo", "Tools", true)
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := env.client.Get(env.server.URL + "/repos/" + repo.ID + "/download")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("GET flat download = %d, want 200", response.StatusCode)
 	}
 	if env.archive.path != repo.Path {
 		t.Fatalf("archive path = %q, want %q", env.archive.path, repo.Path)

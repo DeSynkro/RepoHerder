@@ -811,6 +811,11 @@ input::placeholder {
   font-weight: 600;
 }
 
+.add-flat {
+  flex: 1 1 100%;
+  font-weight: 500;
+}
+
 .checkbox-row input {
   width: 1.1rem;
   min-height: 1.1rem;

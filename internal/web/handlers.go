@@ -351,6 +351,7 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	branch := strings.TrimSpace(r.FormValue("branch"))
 	rootPath := strings.TrimSpace(r.FormValue("root"))
 	category := canonicalCategory(r.FormValue("category"), categoryNames(s.store.Repos()))
+	flat := r.FormValue("flat") == "yes"
 
 	root, ok := findRoot(s.cfg.Roots, rootPath)
 	if !ok {
@@ -368,7 +369,7 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	destination, err := storage.SafeJoinCategory(root.Path, category, ref.Owner, ref.Name)
+	destination, err := storage.SafeJoinLayout(root.Path, category, ref.Owner, ref.Name, flat)
 	if err != nil {
 		redirectWith(w, r, "/", "", err.Error())
 		return
@@ -392,6 +393,7 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 		Owner:       ref.Owner,
 		Name:        ref.Name,
 		Category:    category,
+		Flat:        flat,
 		Branch:      branch,
 		Root:        root.Path,
 		Path:        destination,
@@ -598,7 +600,7 @@ func (s *Server) checkoutPath(repo store.Repo) (string, config.Root, error) {
 		return "", config.Root{}, fmt.Errorf("storage root is not configured")
 	}
 
-	expected, err := storage.SafeJoinCategory(root.Path, repo.Category, repo.Owner, repo.Name)
+	expected, err := storage.SafeJoinLayout(root.Path, repo.Category, repo.Owner, repo.Name, repo.Flat)
 	if err != nil {
 		return "", config.Root{}, err
 	}

@@ -42,6 +42,26 @@ func TestSafeJoinCategory(t *testing.T) {
 	}
 }
 
+func TestSafeJoinLayoutFlat(t *testing.T) {
+	root := t.TempDir()
+
+	plain, err := storage.SafeJoinLayout(root, "", "owner", "repo", true)
+	if err != nil {
+		t.Fatalf("SafeJoinLayout returned error: %v", err)
+	}
+	if plain != filepath.Join(root, "repo") {
+		t.Fatalf("flat path = %q", plain)
+	}
+
+	categorized, err := storage.SafeJoinLayout(root, "Tools", "owner", "repo", true)
+	if err != nil {
+		t.Fatalf("SafeJoinLayout returned error: %v", err)
+	}
+	if categorized != filepath.Join(root, "Tools", "repo") {
+		t.Fatalf("flat category path = %q", categorized)
+	}
+}
+
 func TestSafeJoinCategoryRejectsBadCategories(t *testing.T) {
 	root := t.TempDir()
 

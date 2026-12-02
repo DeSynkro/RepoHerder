@@ -26,6 +26,12 @@ func SafeJoin(root, owner, name string) (string, error) {
 // SafeJoinCategory is SafeJoin with an optional category directory. An empty
 // category keeps the original <root>/<owner>/<repo> layout.
 func SafeJoinCategory(root, category, owner, name string) (string, error) {
+	return SafeJoinLayout(root, category, owner, name, false)
+}
+
+// SafeJoinLayout builds the path for the requested layout. Flat omits the
+// owner directory, so the result is <root>/<category>/<repo> or <root>/<repo>.
+func SafeJoinLayout(root, category, owner, name string, flat bool) (string, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", fmt.Errorf("storage root is empty")
 	}
@@ -47,7 +53,10 @@ func SafeJoinCategory(root, category, owner, name string) (string, error) {
 	if category != "" {
 		parts = append(parts, category)
 	}
-	parts = append(parts, owner, name)
+	if !flat {
+		parts = append(parts, owner)
+	}
+	parts = append(parts, name)
 	destination := filepath.Join(parts...)
 
 	relative, err := filepath.Rel(root, destination)

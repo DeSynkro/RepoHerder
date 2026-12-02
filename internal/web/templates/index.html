@@ -38,6 +38,10 @@
       </select>
     </div>
     <button class="button button-primary add-button" type="submit">Add repository</button>
+    <label class="checkbox-row add-flat">
+      <input type="checkbox" name="flat" value="yes">
+      <span>Use repository name only <span class="muted">(skip the owner folder)</span></span>
+    </label>
   </form>
 
   <p class="hint">To use another directory, mount it in <code>docker-compose.yml</code> and add it to <code>REPOHERDER_ROOTS</code>. The container can only write to directories it has been given.</p>

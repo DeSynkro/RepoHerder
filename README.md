@@ -80,6 +80,19 @@ suggestions. Categories are created on first use and disappear from the
 suggestions when no repository uses them anymore. Matching is
 case-insensitive, so typing `tools` reuses an existing `Tools` category.
 
+### Flat layout
+
+Tick **Use repository name only** to omit the owner folder:
+
+```text
+repos/Tools/repo
+repos/repo
+```
+
+This is per repository. If two different owners both use a flat repository
+named `repo` in the same category/root, the second add is rejected rather than
+overwriting the first.
+
 ### Sorting and compact view
 
 Use the search box to match a category, owner, repository name, path or status.
@@ -99,7 +112,7 @@ By default, state and checkouts are split into two project folders:
 
 | Path | Contents |
 | --- | --- |
-| `repos/` | Default clone root, grouped as `category/owner/repo` or `owner/repo` |
+| `repos/` | Default clone root, grouped as `category/owner/repo`, `owner/repo`, or flat layouts |
 | `data/state.json` | Repository list, status and admin password hash |
 | `data/logs/` | Application log |
 | `data/tmp/` | Temporary files used by git and the app |
@@ -128,8 +141,38 @@ Leave the others blank.
 The folder must already exist, and the container user (`PUID` / `PGID`) must be
 able to write to it. Subfolders inside a configured folder work normally.
 
-For more than five or custom mount points, keep using `REPOHERDER_ROOTS` plus a
-manual Compose volume.
+### Why only five?
+
+Docker Compose cannot loop over an environment list and create one bind mount
+per entry. Every volume must be declared in `docker-compose.yml`, so RepoHerder
+pre-declares five convenient host-folder slots. Unused slots are ignored and
+never appear in the UI. Five is a convenience limit, not a RepoHerder limit.
+
+### Adding a sixth folder
+
+Add one volume to `docker-compose.yml`:
+
+```yaml
+- /srv/archive:/external/6
+```
+
+Add the container path to `.env`:
+
+```dotenv
+REPOHERDER_ROOTS=/repos,/external/6
+```
+
+Restart:
+
+```sh
+docker compose up -d
+```
+
+`/external/6` then appears in the **Save to** dropdown. The host folder must
+exist and be writable by `PUID`/`PGID`.
+
+For many folders, mount one common parent once and use subfolders under it, or
+generate a Compose override file from a list.
 
 ## Configuration
 
