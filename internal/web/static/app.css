@@ -636,9 +636,7 @@ input::placeholder {
 }
 
 .repo-meta time {
-  display: block;
-  color: var(--muted);
-  font-size: 0.8rem;
+  display: inline;
 }
 
 .repo-message {

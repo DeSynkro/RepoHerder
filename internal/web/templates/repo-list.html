@@ -21,7 +21,7 @@
       <div>
         <dt>Last commit</dt>
         <dd>
-          {{if .LastCommit}}<code>{{shortCommit .LastCommit}}</code>{{if not (.LastCommitAt.IsZero)}}<time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}{{else}}—{{end}}
+          {{if .LastCommit}}<code class="commit-value">{{shortCommit .LastCommit}}{{if not (.LastCommitAt.IsZero)}} - <time datetime="{{isoTime .LastCommitAt}}">{{formatTime .LastCommitAt}}</time>{{end}}</code>{{else}}—{{end}}
         </dd>
       </div>
       <div>
