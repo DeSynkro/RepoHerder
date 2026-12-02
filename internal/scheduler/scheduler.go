@@ -202,7 +202,10 @@ func (s *Scheduler) syncRepo(ctx context.Context, id string, now time.Time) erro
 		if err := s.discardReplaceBackup(repo); err != nil {
 			s.logger.Warn("remove replaced checkout", "repo", repo.ID, "path", repo.ReplaceBackup, "error", err)
 		}
-		if err := s.update(repo.ID, func(current *store.Repo) { current.ReplaceBackup = "" }); err != nil {
+		if err := s.update(repo.ID, func(current *store.Repo) {
+			current.ReplaceBackup = ""
+			current.ReplaceKeep = false
+		}); err != nil {
 			return err
 		}
 	}
@@ -246,6 +249,7 @@ func (s *Scheduler) clone(ctx context.Context, repo store.Repo, now time.Time) e
 		current.Failures = 0
 		current.NextCheckAt = now.Add(s.interval)
 		current.ReplaceBackup = ""
+		current.ReplaceKeep = false
 	})
 }
 
@@ -261,7 +265,10 @@ func (s *Scheduler) failClone(repo store.Repo, now time.Time, cause error) error
 		} else {
 			message = fmt.Errorf("%w; the previous folder was restored", cause)
 		}
-		if err := s.update(repo.ID, func(current *store.Repo) { current.ReplaceBackup = "" }); err != nil {
+		if err := s.update(repo.ID, func(current *store.Repo) {
+			current.ReplaceBackup = ""
+			current.ReplaceKeep = false
+		}); err != nil {
 			return err
 		}
 	}
@@ -271,7 +278,10 @@ func (s *Scheduler) failClone(repo store.Repo, now time.Time, cause error) error
 // replaceBackupPath reports whether path is the backup created for this
 // repository, so a corrupted state file cannot point the cleanup elsewhere.
 func replaceBackupPath(repo store.Repo) bool {
-	return repo.ReplaceBackup != "" &&
+	if repo.ReplaceBackup == "" {
+		return false
+	}
+	return strings.HasPrefix(repo.ReplaceBackup, repo.Path+".bak") ||
 		strings.HasPrefix(repo.ReplaceBackup, repo.Path+".replaced-")
 }
 
@@ -286,7 +296,7 @@ func (s *Scheduler) restoreReplaceBackup(repo store.Repo) error {
 }
 
 func (s *Scheduler) discardReplaceBackup(repo store.Repo) error {
-	if !replaceBackupPath(repo) {
+	if !replaceBackupPath(repo) || repo.ReplaceKeep {
 		return nil
 	}
 	return os.RemoveAll(repo.ReplaceBackup)

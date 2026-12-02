@@ -951,6 +951,12 @@ func TestAddRepoOffersReplaceForExistingDestination(t *testing.T) {
 	if !strings.Contains(body, "cannot be undone!") {
 		t.Fatalf("destructive warning is missing; body:\n%s", body)
 	}
+	if !strings.Contains(body, `class="modal-backdrop"`) || !strings.Contains(body, `id="add-repository"`) {
+		t.Fatalf("warning is not an overlay over the dashboard; body:\n%s", body)
+	}
+	if !strings.Contains(body, `name="keep_backup" value="yes" checked`) {
+		t.Fatalf("backup checkbox is not checked by default; body:\n%s", body)
+	}
 	if len(env.store.Repos()) != 0 {
 		t.Fatal("repository was added before the replace confirmation")
 	}
@@ -970,14 +976,64 @@ func TestAddRepoOffersReplaceForExistingDestination(t *testing.T) {
 		t.Fatalf("repos = %d, want 1", len(repos))
 	}
 	repo := repos[0]
-	if !strings.HasPrefix(repo.ReplaceBackup, destination+".replaced-") {
-		t.Fatalf("replace backup = %q", repo.ReplaceBackup)
+	if repo.ReplaceBackup != destination+".bak" {
+		t.Fatalf("replace backup = %q, want %q", repo.ReplaceBackup, destination+".bak")
+	}
+	if repo.ReplaceKeep {
+		t.Fatal("replace keep flag is set without ticking the backup box")
 	}
 	if _, err := os.Stat(destination); !os.IsNotExist(err) {
 		t.Fatalf("destination still exists after the replace started: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(repo.ReplaceBackup, "keep.txt")); err != nil {
 		t.Fatalf("old folder was not kept in the backup: %v", err)
+	}
+}
+
+func TestReplaceKeepsBackupWhenRequested(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	destination := filepath.Join(env.cfg.Roots[0].Path, "owner", "kept")
+	if err := os.MkdirAll(destination, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos", url.Values{
+		"url":  {"https://github.com/owner/kept"},
+		"root": {env.cfg.Roots[0].Path},
+		"csrf": {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos = %d, want 200; body:\n%s", status, body)
+	}
+
+	csrf = extractCSRF(t, body)
+	status, body = env.post(t, "/repos/replace", url.Values{
+		"url":         {"https://github.com/owner/kept"},
+		"root":        {env.cfg.Roots[0].Path},
+		"keep_backup": {"yes"},
+		"csrf":        {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos/replace = %d, want dashboard 200; body:\n%s", status, body)
+	}
+
+	repos := env.store.Repos()
+	if len(repos) != 1 {
+		t.Fatalf("repos = %d, want 1", len(repos))
+	}
+	repo := repos[0]
+	if !repo.ReplaceKeep {
+		t.Fatal("replace keep flag is not set")
+	}
+	if repo.ReplaceBackup != destination+".bak" {
+		t.Fatalf("replace backup = %q, want %q", repo.ReplaceBackup, destination+".bak")
+	}
+	if _, err := os.Stat(repo.ReplaceBackup); err != nil {
+		t.Fatalf("backup folder is missing: %v", err)
 	}
 }
 
@@ -1056,7 +1112,16 @@ func TestDeletePageShowsDeleteOption(t *testing.T) {
 		t.Fatalf("GET delete page = %d, want 200", status)
 	}
 	if !strings.Contains(body, `name="delete_files"`) {
-		t.Fatal("delete page does not offer to delete the local checkout")
+		t.Fatal("delete confirmation does not offer to delete the local checkout")
+	}
+	if !strings.Contains(body, `class="modal-backdrop"`) || !strings.Contains(body, `id="add-repository"`) {
+		t.Fatal("delete confirmation is not an overlay over the dashboard")
+	}
+	if !strings.Contains(body, "cannot be undone!") {
+		t.Fatal("delete warning is missing")
+	}
+	if !strings.Contains(body, "/?delete="+repo.ID) {
+		t.Fatal("repository row does not link to the delete overlay")
 	}
 }
 

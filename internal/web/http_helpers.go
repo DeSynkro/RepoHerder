@@ -56,16 +56,20 @@ type pageData struct {
 	Error             string
 	Version           string
 
-	// Replace confirmation page.
-	ReplacePath     string
-	FormURL         string
-	FormBranch      string
-	FormCategory    string
-	FormRoot        string
-	FormSubdir      string
-	FormFlat        bool
-	FormIncludeHost bool
-	FormCustom      bool
+	// Confirmation overlays.
+	DeleteOpen        bool
+	ReplaceOpen       bool
+	ReplacePath       string
+	ReplaceBackupName string
+	FormKeepBackup    bool
+	FormURL           string
+	FormBranch        string
+	FormCategory      string
+	FormRoot          string
+	FormSubdir        string
+	FormFlat          bool
+	FormIncludeHost   bool
+	FormCustom        bool
 }
 
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {

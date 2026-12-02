@@ -146,7 +146,7 @@ func parseTemplates() map[string]*template.Template {
 	}
 
 	pages := make(map[string]*template.Template)
-	for _, page := range []string{"index.html", "login.html", "setup.html", "delete.html", "replace.html", "help.html", "hosts.html", "password.html"} {
+	for _, page := range []string{"index.html", "login.html", "setup.html", "help.html", "hosts.html", "password.html"} {
 		tmpl := template.New("layout").Funcs(functions)
 		tmpl = template.Must(tmpl.ParseFS(
 			assets,

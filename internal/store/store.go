@@ -58,6 +58,8 @@ type Repo struct {
 	// ReplaceBackup is the folder moved aside while a replacement clone runs.
 	// It is cleared after the clone succeeds or the old folder is restored.
 	ReplaceBackup string `json:"replace_backup,omitempty"`
+	// ReplaceKeep keeps the backup after a successful replacement clone.
+	ReplaceKeep bool `json:"replace_keep,omitempty"`
 }
 
 // Store serializes access to the state file.

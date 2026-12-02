@@ -227,6 +227,22 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	s.saveRepoPrefs(w, r)
 
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	data := s.dashboardData(r, found, sortMode, view, query)
+	if id := strings.TrimSpace(r.URL.Query().Get("delete")); id != "" {
+		repo, ok := s.store.Repo(id)
+		if !ok {
+			redirectWith(w, r, "/", "", "That repository is no longer tracked.")
+			return
+		}
+		data.Repo = repo
+		data.DeleteOpen = true
+	}
+	s.render(w, "index.html", http.StatusOK, data)
+}
+
+// dashboardData builds the full dashboard so the add handler can render it
+// with the replace warning on top, without duplicating the page data.
+func (s *Server) dashboardData(r *http.Request, found session, sortMode, view, query string) pageData {
 	allRepos := s.store.Repos()
 	repos := filterRepos(allRepos, query)
 	sortRepos(repos, sortMode)
@@ -242,7 +258,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	data.Query = query
 	data.Stats = summarizeRepos(allRepos)
 	data.RecentRepos = recentRepos(allRepos, 5)
-	s.render(w, "index.html", http.StatusOK, data)
+	return data
 }
 
 func (s *Server) handlePasswordGet(w http.ResponseWriter, r *http.Request) {
@@ -690,10 +706,12 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) renderReplace(w http.ResponseWriter, r *http.Request, form addForm) {
 	found, _ := sessionFromContext(r)
-	data := s.baseData(r, "Replace existing folder")
-	data.LoggedIn = true
-	data.CSRF = found.CSRF
+	sortMode, view := s.repoPrefs(r)
+	data := s.dashboardData(r, found, sortMode, view, "")
+	data.ReplaceOpen = true
 	data.ReplacePath = form.Destination
+	data.ReplaceBackupName = filepath.Base(s.replaceBackupPath(form.Destination))
+	data.FormKeepBackup = true
 	data.FormURL = form.URL
 	data.FormBranch = form.Branch
 	data.FormCategory = form.Category
@@ -702,7 +720,20 @@ func (s *Server) renderReplace(w http.ResponseWriter, r *http.Request, form addF
 	data.FormFlat = form.Flat
 	data.FormIncludeHost = form.IncludeHost
 	data.FormCustom = form.Custom
-	s.render(w, "replace.html", http.StatusOK, data)
+	s.render(w, "index.html", http.StatusOK, data)
+}
+
+// replaceBackupPath picks a sibling name for the old folder. The plain .bak
+// name is preferred; a timestamp is added when it already exists.
+func (s *Server) replaceBackupPath(destination string) string {
+	backup := destination + ".bak"
+	if _, err := os.Lstat(backup); err == nil {
+		backup = destination + ".bak-" + s.now().UTC().Format("20060102-150405")
+		if _, err := os.Lstat(backup); err == nil {
+			backup += "-" + randomToken()[:8]
+		}
+	}
+	return backup
 }
 
 func (s *Server) handleReplaceRepo(w http.ResponseWriter, r *http.Request) {
@@ -738,10 +769,8 @@ func (s *Server) handleReplaceRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	backup := form.Destination + ".replaced-" + s.now().UTC().Format("20060102-150405")
-	if _, err := os.Lstat(backup); err == nil {
-		backup += "-" + randomToken()[:8]
-	}
+	keepBackup := r.FormValue("keep_backup") == "yes"
+	backup := s.replaceBackupPath(form.Destination)
 	if err := os.Rename(form.Destination, backup); err != nil {
 		redirectWith(w, r, "/", "", "Could not move the existing folder aside: "+err.Error())
 		return
@@ -749,6 +778,7 @@ func (s *Server) handleReplaceRepo(w http.ResponseWriter, r *http.Request) {
 
 	repo := s.repoFromForm(form)
 	repo.ReplaceBackup = backup
+	repo.ReplaceKeep = keepBackup
 	if err := s.store.Add(repo); err != nil {
 		_ = os.Rename(backup, form.Destination)
 		redirectWith(w, r, "/", "", err.Error())
@@ -756,8 +786,11 @@ func (s *Server) handleReplaceRepo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	go s.syncOne(repo.ID)
-	redirectWith(w, r, "/#repo-"+repo.ID, "",
-		fmt.Sprintf("Replacing %s/%s. The old folder is kept until the clone succeeds.", repo.Owner, repo.Name))
+	message := fmt.Sprintf("Replacing %s/%s. The old folder is kept until the clone succeeds.", repo.Owner, repo.Name)
+	if keepBackup {
+		message = fmt.Sprintf("Replacing %s/%s. The old folder is kept at %s.", repo.Owner, repo.Name, backup)
+	}
+	redirectWith(w, r, "/#repo-"+repo.ID, "", message)
 }
 
 func (s *Server) handlePause(w http.ResponseWriter, r *http.Request) {
@@ -845,22 +878,13 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteGet(w http.ResponseWriter, r *http.Request) {
-	found, ok := sessionFromContext(r)
-	if !ok {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
-		return
-	}
-	repo, ok := s.store.Repo(r.PathValue("id"))
-	if !ok {
+	id := r.PathValue("id")
+	if _, ok := s.store.Repo(id); !ok {
 		http.NotFound(w, r)
 		return
 	}
-
-	data := s.baseData(r, "Remove repository")
-	data.LoggedIn = true
-	data.CSRF = found.CSRF
-	data.Repo = repo
-	s.render(w, "delete.html", http.StatusOK, data)
+	// Keep old links working, but show the confirmation over the dashboard.
+	http.Redirect(w, r, "/?delete="+id, http.StatusSeeOther)
 }
 
 func (s *Server) handleDeletePost(w http.ResponseWriter, r *http.Request) {

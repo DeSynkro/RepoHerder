@@ -344,7 +344,7 @@ func TestMissingBranchIsAnError(t *testing.T) {
 	}
 }
 
-func newReplaceRepo(t *testing.T, withCloneError bool) (*fakeGit, *store.Store, store.Repo, string) {
+func newReplaceRepo(t *testing.T, withCloneError, keep bool) (*fakeGit, *store.Store, store.Repo, string) {
 	t.Helper()
 
 	dir := t.TempDir()
@@ -359,7 +359,7 @@ func newReplaceRepo(t *testing.T, withCloneError bool) (*fakeGit, *store.Store, 
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "repos", "owner", "repo")
-	backup := path + ".replaced-20261202-120000"
+	backup := path + ".bak"
 	if err := os.MkdirAll(backup, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -377,6 +377,7 @@ func newReplaceRepo(t *testing.T, withCloneError bool) (*fakeGit, *store.Store, 
 		Path:          path,
 		Status:        "queued",
 		ReplaceBackup: backup,
+		ReplaceKeep:   keep,
 		AddedAt:       time.Now().UTC(),
 	}
 	if err := st.Add(repo); err != nil {
@@ -386,7 +387,7 @@ func newReplaceRepo(t *testing.T, withCloneError bool) (*fakeGit, *store.Store, 
 }
 
 func TestFailedReplaceRestoresOldFolder(t *testing.T) {
-	fake, st, repo, _ := newReplaceRepo(t, true)
+	fake, st, repo, _ := newReplaceRepo(t, true, true)
 	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, testLogger())
 
 	s.RunOnce(context.Background(), time.Now())
@@ -404,7 +405,7 @@ func TestFailedReplaceRestoresOldFolder(t *testing.T) {
 }
 
 func TestSuccessfulReplaceDiscardsOldFolder(t *testing.T) {
-	fake, st, repo, backup := newReplaceRepo(t, false)
+	fake, st, repo, backup := newReplaceRepo(t, false, false)
 	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, testLogger())
 
 	s.RunOnce(context.Background(), time.Now())
@@ -418,6 +419,27 @@ func TestSuccessfulReplaceDiscardsOldFolder(t *testing.T) {
 	}
 	if _, err := os.Stat(backup); !os.IsNotExist(err) {
 		t.Fatalf("old folder still exists after a successful clone: %v", err)
+	}
+}
+
+func TestSuccessfulReplaceKeepsBackupWhenRequested(t *testing.T) {
+	fake, st, repo, backup := newReplaceRepo(t, false, true)
+	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, testLogger())
+
+	s.RunOnce(context.Background(), time.Now())
+
+	got, _ := st.Repo(repo.ID)
+	if got.Status != "ok" {
+		t.Fatalf("status = %q, want ok", got.Status)
+	}
+	if got.ReplaceBackup != "" {
+		t.Fatalf("replace backup = %q, want cleared", got.ReplaceBackup)
+	}
+	if got.ReplaceKeep {
+		t.Fatal("replace keep flag was not cleared")
+	}
+	if _, err := os.Stat(filepath.Join(backup, "keep.txt")); err != nil {
+		t.Fatalf("backup was removed when it should be kept: %v", err)
 	}
 }
 

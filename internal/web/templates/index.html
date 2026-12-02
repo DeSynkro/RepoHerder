@@ -198,4 +198,66 @@
     </section>
   </aside>
 </div>
+
+{{if .ReplaceOpen}}
+<div class="modal-backdrop"></div>
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="replace-title">
+  <div class="modal-card">
+    <p class="page-kicker">Replace existing folder</p>
+    <h2 id="replace-title">A folder already exists</h2>
+    <p class="path-line"><strong>A folder already exists at <code class="path">{{.ReplacePath}}</code></strong></p>
+
+    <p class="danger-hint"><strong>The old folder is kept as <code>{{.ReplaceBackupName}}</code> by default.</strong> If you untick the backup box, it will be permanently deleted after a successful clone. <strong>That cannot be undone!</strong></p>
+
+    <p>Only the backup keeps files that Git does not track, such as uploads and config files. The backup is a full copy and uses the same disk space as the old folder. RepoHerder does not update or delete it.</p>
+
+    <form method="post" action="/repos/replace" class="stack-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <input type="hidden" name="url" value="{{.FormURL}}">
+      <input type="hidden" name="branch" value="{{.FormBranch}}">
+      <input type="hidden" name="category" value="{{.FormCategory}}">
+      <input type="hidden" name="root" value="{{.FormRoot}}">
+      <input type="hidden" name="subdir" value="{{.FormSubdir}}">
+      {{if .FormFlat}}<input type="hidden" name="flat" value="yes">{{end}}
+      {{if .FormIncludeHost}}<input type="hidden" name="include_host" value="yes">{{end}}
+      {{if .FormCustom}}<input type="hidden" name="custom_dir" value="yes">{{end}}
+
+      <label class="checkbox-row">
+        <input type="checkbox" name="keep_backup" value="yes" {{if .FormKeepBackup}}checked{{end}}>
+        <span>Keep the old folder as <code>{{.ReplaceBackupName}}</code></span>
+      </label>
+
+      <div class="modal-actions">
+        <button class="button button-danger" type="submit">Replace folder and clone</button>
+        <a class="button button-quiet" href="/">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
+
+{{if .DeleteOpen}}
+<div class="modal-backdrop"></div>
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+  <div class="modal-card">
+    <p class="page-kicker">Remove repository</p>
+    <h2 id="delete-title">Remove {{.Repo.Owner}}/{{.Repo.Name}}?</h2>
+    <p>Removing it only removes it from RepoHerder. The local checkout stays at <code class="path">{{.Repo.Path}}</code> unless you tick the box below.</p>
+
+    <form method="post" action="/repos/{{.Repo.ID}}/delete" class="stack-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="checkbox-row">
+        <input type="checkbox" name="delete_files" value="yes">
+        <span>Also delete the local checkout</span>
+      </label>
+      <p class="danger-hint"><strong>Deleting the checkout removes Git history and uncommitted files. This cannot be undone!</strong></p>
+
+      <div class="modal-actions">
+        <button class="button button-danger" type="submit">Remove repository</button>
+        <a class="button button-quiet" href="/">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
 {{end}}
