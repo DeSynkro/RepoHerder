@@ -138,6 +138,46 @@ func TestAddRejectsDuplicates(t *testing.T) {
 	}
 }
 
+func TestAddAllowsAnotherBranch(t *testing.T) {
+	dir := t.TempDir()
+	s, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first := store.Repo{ID: "one", URL: "https://github.com/o/r", Branch: "main", Path: "/tmp/r"}
+	if err := s.Add(first); err != nil {
+		t.Fatal(err)
+	}
+	second := store.Repo{ID: "two", URL: "https://github.com/o/r", Branch: "dev", Path: "/tmp/r-dev"}
+	if err := s.Add(second); err != nil {
+		t.Fatalf("Add another branch returned error: %v", err)
+	}
+
+	if got := (store.Repo{Name: "repo"}).FolderName(); got != "repo" {
+		t.Fatalf("FolderName without Folder = %q, want repo", got)
+	}
+	if got := (store.Repo{Name: "repo", Folder: "repo-dev"}).FolderName(); got != "repo-dev" {
+		t.Fatalf("FolderName = %q, want repo-dev", got)
+	}
+}
+
+func TestAddRejectsSameURLAndBranch(t *testing.T) {
+	dir := t.TempDir()
+	s, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.Add(store.Repo{ID: "one", URL: "https://github.com/o/r", Branch: "main", Path: "/tmp/r"}); err != nil {
+		t.Fatal(err)
+	}
+	duplicate := store.Repo{ID: "two", URL: "https://github.com/O/R", Branch: "main", Path: "/tmp/r-other"}
+	if err := s.Add(duplicate); err == nil {
+		t.Fatal("Add accepted the same URL and branch at another path")
+	}
+}
+
 func TestUpdateAndRemove(t *testing.T) {
 	dir := t.TempDir()
 	s, err := store.Open(dir)

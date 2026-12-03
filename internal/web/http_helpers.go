@@ -64,6 +64,7 @@ type pageData struct {
 	FormKeepBackup    bool
 	FormURL           string
 	FormBranch        string
+	FormFolder        string
 	FormCategory      string
 	FormRoot          string
 	FormSubdir        string

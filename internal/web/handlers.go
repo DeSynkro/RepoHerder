@@ -560,6 +560,7 @@ func (s *Server) handleRepoFragment(w http.ResponseWriter, r *http.Request) {
 type addForm struct {
 	URL         string
 	Branch      string
+	Folder      string
 	Category    string
 	Root        config.Root
 	Subdir      string
@@ -574,6 +575,7 @@ func (s *Server) parseAddForm(r *http.Request) (addForm, string) {
 	var form addForm
 	form.URL = strings.TrimSpace(r.FormValue("url"))
 	form.Branch = strings.TrimSpace(r.FormValue("branch"))
+	form.Folder = strings.TrimSpace(r.FormValue("folder"))
 	form.Category = canonicalCategory(r.FormValue("category"), categoryNames(s.store.Repos()))
 	form.Flat = r.FormValue("flat") == "yes"
 	form.IncludeHost = r.FormValue("include_host") == "yes"
@@ -610,11 +612,37 @@ func (s *Server) parseAddForm(r *http.Request) (addForm, string) {
 	form.Ref = ref
 	form.URL = ref.URL
 
+	existing := s.reposForURL(form.URL)
+	if len(existing) > 0 {
+		for _, repo := range existing {
+			if repo.Branch == form.Branch {
+				if form.Branch == "" {
+					return form, fmt.Sprintf("%s/%s is already tracked. Set a different branch to add another checkout.", ref.Owner, ref.Name)
+				}
+				return form, fmt.Sprintf("%s/%s is already tracked on branch %s.", ref.Owner, ref.Name, repo.Branch)
+			}
+		}
+		if form.Branch == "" {
+			return form, fmt.Sprintf("%s/%s is already tracked. Set a different branch to add another checkout.", ref.Owner, ref.Name)
+		}
+		for _, repo := range existing {
+			if repo.Branch == "" {
+				return form, fmt.Sprintf("%s/%s is still being prepared. Sync it once, then add another branch.", ref.Owner, ref.Name)
+			}
+		}
+		if form.Folder == "" {
+			form.Folder = branchFolder(ref.Name, form.Branch)
+		}
+	}
+	if form.Folder == "" {
+		form.Folder = ref.Name
+	}
+
 	base, err := storage.SafeSubdir(form.Root.Path, form.Subdir)
 	if err != nil {
 		return form, "That custom directory is not allowed."
 	}
-	destination, err := storage.SafeJoinLayout(base, form.Category, ref.Host, ref.Owner, ref.Name, form.Flat, form.IncludeHost)
+	destination, err := storage.SafeJoinLayout(base, form.Category, ref.Host, ref.Owner, form.Folder, form.Flat, form.IncludeHost)
 	if err != nil {
 		return form, err.Error()
 	}
@@ -622,9 +650,66 @@ func (s *Server) parseAddForm(r *http.Request) (addForm, string) {
 	return form, ""
 }
 
+func (s *Server) reposForURL(url string) []store.Repo {
+	var matches []store.Repo
+	for _, repo := range s.store.Repos() {
+		if strings.EqualFold(repo.URL, url) {
+			matches = append(matches, repo)
+		}
+	}
+	return matches
+}
+
+// branchFolder builds the sibling name for a second branch, for example
+// "site-dev" or "site-feature-foo". The branch is reduced to a safe path
+// component and the total stays within the folder name limit.
+func branchFolder(name, branch string) string {
+	slug := branchSlug(branch)
+	if slug == "" {
+		return name
+	}
+	limit := 100 - len(slug) - 1
+	if limit < 1 {
+		limit = 1
+	}
+	if len(name) > limit {
+		name = name[:limit]
+	}
+	return name + "-" + slug
+}
+
+func branchSlug(branch string) string {
+	var out strings.Builder
+	lastDash := false
+	for _, char := range branch {
+		allowed := (char >= 'a' && char <= 'z') ||
+			(char >= 'A' && char <= 'Z') ||
+			(char >= '0' && char <= '9') ||
+			char == '.' || char == '_' || char == '-'
+		if allowed {
+			out.WriteRune(char)
+			lastDash = false
+			continue
+		}
+		if !lastDash {
+			out.WriteByte('-')
+			lastDash = true
+		}
+	}
+	slug := strings.Trim(out.String(), "-._")
+	if slug == "" {
+		slug = "branch"
+	}
+	if len(slug) > 40 {
+		slug = strings.Trim(slug[:40], "-._")
+	}
+	return slug
+}
+
 func (s *Server) trackedRepo(form addForm) (store.Repo, bool) {
 	for _, existing := range s.store.Repos() {
-		if strings.EqualFold(existing.URL, form.URL) || existing.Path == form.Destination {
+		sameBranch := strings.EqualFold(existing.URL, form.URL) && existing.Branch == form.Branch
+		if sameBranch || existing.Path == form.Destination {
 			return existing, true
 		}
 	}
@@ -633,12 +718,17 @@ func (s *Server) trackedRepo(form addForm) (store.Repo, bool) {
 
 func (s *Server) repoFromForm(form addForm) store.Repo {
 	now := s.now().UTC()
+	folder := form.Folder
+	if folder == form.Ref.Name {
+		folder = ""
+	}
 	return store.Repo{
 		ID:          newRepoID(),
 		URL:         form.URL,
 		Host:        form.Ref.Host,
 		Owner:       form.Ref.Owner,
 		Name:        form.Ref.Name,
+		Folder:      folder,
 		IncludeHost: form.IncludeHost,
 		Category:    form.Category,
 		Subdir:      form.Subdir,
@@ -671,6 +761,11 @@ func (s *Server) handleAddRepo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if existing, ok := s.trackedRepo(form); ok {
+		if existing.Path == form.Destination && !(strings.EqualFold(existing.URL, form.URL) && existing.Branch == form.Branch) {
+			redirectWith(w, r, "/#repo-"+existing.ID, "",
+				fmt.Sprintf("That branch produces a checkout name already used by %s/%s. Remove that checkout or use a different branch name.", existing.Owner, existing.Name))
+			return
+		}
 		redirectWith(w, r, "/#repo-"+existing.ID, "",
 			fmt.Sprintf("%s/%s is already tracked.", existing.Owner, existing.Name))
 		return
@@ -714,6 +809,7 @@ func (s *Server) renderReplace(w http.ResponseWriter, r *http.Request, form addF
 	data.FormKeepBackup = true
 	data.FormURL = form.URL
 	data.FormBranch = form.Branch
+	data.FormFolder = form.Folder
 	data.FormCategory = form.Category
 	data.FormRoot = form.Root.Path
 	data.FormSubdir = form.Subdir
@@ -754,6 +850,11 @@ func (s *Server) handleReplaceRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing, ok := s.trackedRepo(form); ok {
+		if existing.Path == form.Destination && !(strings.EqualFold(existing.URL, form.URL) && existing.Branch == form.Branch) {
+			redirectWith(w, r, "/#repo-"+existing.ID, "",
+				fmt.Sprintf("That branch produces a checkout name already used by %s/%s. Remove that checkout or use a different branch name.", existing.Owner, existing.Name))
+			return
+		}
 		redirectWith(w, r, "/#repo-"+existing.ID, "",
 			fmt.Sprintf("%s/%s is already tracked.", existing.Owner, existing.Name))
 		return
@@ -954,7 +1055,7 @@ func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filename := archiveFilename(repo.Owner+"-"+repo.Name) + ".zip"
+	filename := archiveFilename(repo.Owner+"-"+repo.FolderName()) + ".zip"
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	w.Header().Set("Cache-Control", "no-store")
@@ -978,7 +1079,7 @@ func (s *Server) checkoutPath(repo store.Repo) (string, config.Root, error) {
 	if err != nil {
 		return "", config.Root{}, err
 	}
-	expected, err := storage.SafeJoinLayout(base, repo.Category, repo.Host, repo.Owner, repo.Name, repo.Flat, repo.IncludeHost)
+	expected, err := storage.SafeJoinLayout(base, repo.Category, repo.Host, repo.Owner, repo.FolderName(), repo.Flat, repo.IncludeHost)
 	if err != nil {
 		return "", config.Root{}, err
 	}

@@ -376,6 +376,91 @@ func TestAddRepoAddsQueuedRepository(t *testing.T) {
 	}
 }
 
+func TestAddSameRepoOnAnotherBranch(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	add := func(branch string) (int, string) {
+		_, body := env.get(t, "/")
+		csrf := extractCSRF(t, body)
+		values := url.Values{
+			"url":  {"https://github.com/owner/repo"},
+			"root": {env.cfg.Roots[0].Path},
+			"csrf": {csrf},
+		}
+		if branch != "" {
+			values.Set("branch", branch)
+		}
+		return env.post(t, "/repos", values)
+	}
+
+	if status, body := add(""); status != http.StatusOK {
+		t.Fatalf("first add = %d; body:\n%s", status, body)
+	}
+	repos := env.store.Repos()
+	if len(repos) != 1 {
+		t.Fatalf("repos = %d, want 1", len(repos))
+	}
+	if _, _, err := env.store.Update(repos[0].ID, func(repo *store.Repo) { repo.Branch = "main" }); err != nil {
+		t.Fatal(err)
+	}
+
+	if status, body := add("dev"); status != http.StatusOK {
+		t.Fatalf("branch add = %d; body:\n%s", status, body)
+	}
+	repos = env.store.Repos()
+	if len(repos) != 2 {
+		t.Fatalf("repos = %d, want 2", len(repos))
+	}
+	second := repos[1]
+	if second.Folder != "repo-dev" {
+		t.Fatalf("folder = %q, want repo-dev", second.Folder)
+	}
+	wantPath := filepath.Join(env.cfg.Roots[0].Path, "owner", "repo-dev")
+	if second.Path != wantPath {
+		t.Fatalf("path = %q, want %q", second.Path, wantPath)
+	}
+
+	if _, body := add("dev"); len(env.store.Repos()) != 2 {
+		t.Fatal("duplicate branch was added")
+	} else if !strings.Contains(body, "already tracked on branch dev") {
+		t.Fatalf("duplicate branch message is missing; body:\n%s", body)
+	}
+	if _, body := add(""); len(env.store.Repos()) != 2 {
+		t.Fatal("empty branch was added twice")
+	} else if !strings.Contains(body, "already tracked") {
+		t.Fatalf("duplicate default branch message is missing; body:\n%s", body)
+	}
+
+	if status, body := add("feature/foo"); status != http.StatusOK {
+		t.Fatalf("slash branch add = %d; body:\n%s", status, body)
+	}
+	repos = env.store.Repos()
+	if len(repos) != 3 {
+		t.Fatalf("repos = %d, want 3", len(repos))
+	}
+	if repos[2].Folder != "repo-feature-foo" {
+		t.Fatalf("folder = %q, want repo-feature-foo", repos[2].Folder)
+	}
+
+	if _, body := add("feature-foo"); len(env.store.Repos()) != 3 {
+		t.Fatal("branch with a colliding folder was added")
+	} else if !strings.Contains(body, "already used") {
+		t.Fatalf("folder collision message is missing; body:\n%s", body)
+	}
+
+	if err := os.MkdirAll(second.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	status, _ := env.get(t, "/repos/"+second.ID+"/download")
+	if status != http.StatusOK {
+		t.Fatalf("GET download = %d, want 200", status)
+	}
+	if env.archive.path != second.Path {
+		t.Fatalf("download path = %q, want %q", env.archive.path, second.Path)
+	}
+}
+
 func TestCustomDirectoryFields(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)

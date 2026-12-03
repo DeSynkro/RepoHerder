@@ -42,6 +42,7 @@ type Repo struct {
 	Subdir        string    `json:"subdir,omitempty"`
 	Flat          bool      `json:"flat,omitempty"`
 	Branch        string    `json:"branch"`
+	Folder        string    `json:"folder,omitempty"`
 	Root          string    `json:"root"`
 	Path          string    `json:"path"`
 	AddedAt       time.Time `json:"added_at"`
@@ -60,6 +61,15 @@ type Repo struct {
 	ReplaceBackup string `json:"replace_backup,omitempty"`
 	// ReplaceKeep keeps the backup after a successful replacement clone.
 	ReplaceKeep bool `json:"replace_keep,omitempty"`
+}
+
+// FolderName is the last path component for this checkout. Older entries have
+// no Folder and use the repository name unchanged.
+func (r Repo) FolderName() string {
+	if r.Folder != "" {
+		return r.Folder
+	}
+	return r.Name
 }
 
 // Store serializes access to the state file.
@@ -262,8 +272,8 @@ func (s *Store) Add(repo Repo) error {
 		if existing.ID == repo.ID {
 			return fmt.Errorf("repository id %q already exists", repo.ID)
 		}
-		if strings.EqualFold(existing.URL, repo.URL) {
-			return fmt.Errorf("repository URL %q is already tracked", repo.URL)
+		if strings.EqualFold(existing.URL, repo.URL) && existing.Branch == repo.Branch {
+			return fmt.Errorf("repository URL %q and branch %q are already tracked", repo.URL, repo.Branch)
 		}
 		if existing.Path == repo.Path {
 			return fmt.Errorf("repository path %q is already tracked", repo.Path)
