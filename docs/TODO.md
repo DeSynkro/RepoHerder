@@ -19,6 +19,8 @@
 - Change the flat layout or subfolder of an existing repository.
   - Move the checkout only after an explicit confirmation.
 - Add a repair action for diverged or force-pushed repositories.
+- Add a branch picker that lists the remote branches and lets the admin tick
+  the ones to track.
 - Adopt an existing local clone instead of replacing it.
   - Confirm it is a Git checkout with the same remote and branch.
   - Keep local changes and untracked files; never overwrite them.

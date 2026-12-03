@@ -117,6 +117,7 @@ operator deliberately mounted.
       "subdir": "MyGame",
       "flat": false,
       "branch": "main",
+      "folder": "repo-dev",
       "root": "/repos",
       "path": "/repos/Tools/gitlab.com/group/subgroup/repo",
       "added_at": "2026-12-02T10:00:00Z",
@@ -133,6 +134,9 @@ operator deliberately mounted.
   ]
 }
 ```
+
+`folder` is optional and defaults to the repository name. A second branch of
+the same repository uses a folder such as `repo-dev`.
 
 `replace_backup` is present only while a replacement clone is running. It
 records the folder moved aside so a failed clone can be rolled back.

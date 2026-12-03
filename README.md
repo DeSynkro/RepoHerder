@@ -81,6 +81,11 @@ of Compose, set `REPOHERDER_ADDR=:9000`.
    choose a mounted folder and optional subfolder.
 6. Submit the form.
 
+To track another branch of the same repository, add it again with a different
+branch. RepoHerder stores it beside the first checkout as `<name>-<branch>`,
+for example `site-dev` or `site-feature-foo`. Adding the same branch twice is
+refused.
+
 If a folder already exists at the destination, RepoHerder shows a confirmation
 over the dashboard instead of overwriting it. The backup box is ticked by
 default and keeps the old folder as `<name>.bak`; untick it to delete the old

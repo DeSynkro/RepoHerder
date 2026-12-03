@@ -60,7 +60,8 @@ services.
 Repositories are cloned to `<root>/<category>/<owner>/<name>`,
 `<root>/<owner>/<name>`, or a flat `<root>/<category>/<name>` /
 `<root>/<name>` when the owner folder is omitted, with an optional custom
-subdirectory prefix and optional host folder. Nested groups become extra
+subdirectory prefix and optional host folder. A second branch of the same
+repository uses `<name>-<branch>` instead of `<name>`. Nested groups become extra
 directories. The root must be one of the paths in `REPOHERDER_ROOTS`.
 `internal/storage` checks the joined path stays inside the root and rejects
 symlinked components. Category, host, group and subdirectory names are limited
