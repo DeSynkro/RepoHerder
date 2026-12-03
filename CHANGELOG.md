@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.3 — 2026-12-03
+
+### Improvements
+
+- The same repository can now be tracked on more than one branch.
+- A second branch is stored as `<name>-<branch>`, with slashes and other unsafe
+  characters replaced by dashes.
+- Adding the same repository and branch twice is still refused.
+- Downloads include the branch folder in the filename.
+- Updated the documentation.
+
 ## 1.0.2 — 2026-12-02
 
 ### Fixes and improvements

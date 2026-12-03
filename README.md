@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue.svg" alt="License: GPL v3"></a>
-  <a href="VERSION"><img src="https://img.shields.io/badge/version-1.0.2-orange.svg" alt="Version 1.0.2"></a>
+  <a href="VERSION"><img src="https://img.shields.io/badge/version-1.0.3-orange.svg" alt="Version 1.0.3"></a>
   <a href="https://ko-fi.com/desynkro"><img src="https://img.shields.io/badge/Ko--fi-support%20me-ff5e5b?logo=kofi&amp;logoColor=white" alt="Support me on Ko-fi"></a>
 </p>
 
