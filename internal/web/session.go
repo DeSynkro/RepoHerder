@@ -10,10 +10,11 @@ import (
 // session is the server-side state behind one login cookie. The cookie only
 // carries Token; CSRF is rendered into authenticated forms.
 type session struct {
-	Token     string
-	CSRF      string
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	Token      string
+	CSRF       string
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
 }
 
 type sessionStore struct {
@@ -32,10 +33,11 @@ func newSessionStore() *sessionStore {
 func (s *sessionStore) Create(ttl time.Duration) session {
 	now := s.now().UTC()
 	created := session{
-		Token:     randomToken(),
-		CSRF:      randomToken(),
-		CreatedAt: now,
-		ExpiresAt: now.Add(ttl),
+		Token:      randomToken(),
+		CSRF:       randomToken(),
+		CreatedAt:  now,
+		LastSeenAt: now,
+		ExpiresAt:  now.Add(ttl),
 	}
 
 	s.mu.Lock()
@@ -44,7 +46,9 @@ func (s *sessionStore) Create(ttl time.Duration) session {
 	return created
 }
 
-func (s *sessionStore) Get(token string) (session, bool) {
+// Get returns a live session and optionally records activity. The absolute
+// expiry never moves; the idle window is measured from the previous activity.
+func (s *sessionStore) Get(token string, idle time.Duration, extend bool) (session, bool) {
 	if token == "" {
 		return session{}, false
 	}
@@ -56,9 +60,14 @@ func (s *sessionStore) Get(token string) (session, bool) {
 	if !ok {
 		return session{}, false
 	}
-	if !s.now().Before(found.ExpiresAt) {
+	now := s.now()
+	if !now.Before(found.ExpiresAt) || (idle > 0 && now.Sub(found.LastSeenAt) >= idle) {
 		delete(s.sessions, token)
 		return session{}, false
+	}
+	if extend {
+		found.LastSeenAt = now
+		s.sessions[token] = found
 	}
 	return found, true
 }
@@ -79,12 +88,12 @@ func (s *sessionStore) Clear() {
 	s.mu.Unlock()
 }
 
-func (s *sessionStore) Cleanup() {
+func (s *sessionStore) Cleanup(idle time.Duration) {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for token, found := range s.sessions {
-		if !now.Before(found.ExpiresAt) {
+		if !now.Before(found.ExpiresAt) || (idle > 0 && now.Sub(found.LastSeenAt) >= idle) {
 			delete(s.sessions, token)
 		}
 	}

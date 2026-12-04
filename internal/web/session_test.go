@@ -19,7 +19,7 @@ func TestSessionStoreCreateAndGet(t *testing.T) {
 		t.Fatal("session and CSRF tokens are identical")
 	}
 
-	got, ok := store.Get(session.Token)
+	got, ok := store.Get(session.Token, 30*time.Minute, true)
 	if !ok {
 		t.Fatal("session was not found")
 	}
@@ -36,10 +36,10 @@ func TestSessionStoreExpires(t *testing.T) {
 	session := store.Create(time.Hour)
 	now = now.Add(2 * time.Hour)
 
-	if _, ok := store.Get(session.Token); ok {
+	if _, ok := store.Get(session.Token, 30*time.Minute, true); ok {
 		t.Fatal("expired session was accepted")
 	}
-	if _, ok := store.Get(session.Token); ok {
+	if _, ok := store.Get(session.Token, 30*time.Minute, true); ok {
 		t.Fatal("expired session was not removed")
 	}
 }
@@ -52,13 +52,13 @@ func TestSessionStoreDeleteAndCleanup(t *testing.T) {
 	first := store.Create(time.Hour)
 	second := store.Create(time.Hour)
 	store.Delete(first.Token)
-	if _, ok := store.Get(first.Token); ok {
+	if _, ok := store.Get(first.Token, 30*time.Minute, true); ok {
 		t.Fatal("deleted session was accepted")
 	}
 
 	now = now.Add(2 * time.Hour)
-	store.Cleanup()
-	if _, ok := store.Get(second.Token); ok {
+	store.Cleanup(30 * time.Minute)
+	if _, ok := store.Get(second.Token, 30*time.Minute, true); ok {
 		t.Fatal("expired session survived cleanup")
 	}
 }
@@ -69,10 +69,10 @@ func TestSessionStoreClear(t *testing.T) {
 	second := store.Create(time.Hour)
 	store.Clear()
 
-	if _, ok := store.Get(first.Token); ok {
+	if _, ok := store.Get(first.Token, 30*time.Minute, true); ok {
 		t.Fatal("first session survived Clear")
 	}
-	if _, ok := store.Get(second.Token); ok {
+	if _, ok := store.Get(second.Token, 30*time.Minute, true); ok {
 		t.Fatal("second session survived Clear")
 	}
 }
@@ -86,5 +86,71 @@ func TestSessionTokensAreUnique(t *testing.T) {
 			t.Fatal("duplicate session token")
 		}
 		seen[session.Token] = true
+	}
+}
+
+func TestSessionStoreIdleExpires(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	store := newSessionStore()
+	store.now = func() time.Time { return now }
+
+	session := store.Create(12 * time.Hour)
+	now = now.Add(31 * time.Minute)
+	if _, ok := store.Get(session.Token, 30*time.Minute, true); ok {
+		t.Fatal("idle session was accepted")
+	}
+}
+
+func TestSessionStoreActivityExtendsIdle(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	store := newSessionStore()
+	store.now = func() time.Time { return now }
+
+	session := store.Create(12 * time.Hour)
+	now = now.Add(20 * time.Minute)
+	if _, ok := store.Get(session.Token, 30*time.Minute, true); !ok {
+		t.Fatal("active session expired early")
+	}
+	now = now.Add(20 * time.Minute)
+	if _, ok := store.Get(session.Token, 30*time.Minute, true); !ok {
+		t.Fatal("session did not extend after activity")
+	}
+	now = now.Add(31 * time.Minute)
+	if _, ok := store.Get(session.Token, 30*time.Minute, true); ok {
+		t.Fatal("idle session survived after activity stopped")
+	}
+}
+
+func TestSessionStoreAbsoluteExpiryWins(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	store := newSessionStore()
+	store.now = func() time.Time { return now }
+
+	session := store.Create(12 * time.Hour)
+	for i := 0; i < 35; i++ {
+		now = now.Add(20 * time.Minute)
+		if _, ok := store.Get(session.Token, 30*time.Minute, true); !ok {
+			t.Fatalf("active session expired early at %v", now)
+		}
+	}
+	now = now.Add(20 * time.Minute)
+	if _, ok := store.Get(session.Token, 30*time.Minute, true); ok {
+		t.Fatal("session survived the absolute maximum")
+	}
+}
+
+func TestSessionStoreCanSkipActivity(t *testing.T) {
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	store := newSessionStore()
+	store.now = func() time.Time { return now }
+
+	session := store.Create(12 * time.Hour)
+	now = now.Add(20 * time.Minute)
+	if _, ok := store.Get(session.Token, 30*time.Minute, false); !ok {
+		t.Fatal("session expired before the idle window")
+	}
+	now = now.Add(11 * time.Minute)
+	if _, ok := store.Get(session.Token, 30*time.Minute, false); ok {
+		t.Fatal("session was extended when activity was skipped")
 	}
 }

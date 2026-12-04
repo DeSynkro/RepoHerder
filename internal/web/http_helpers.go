@@ -19,6 +19,7 @@ const (
 	flashCookieName   = "repoherder_flash"
 	themeCookieName   = "repoherder_theme"
 	sessionTTL        = 12 * time.Hour
+	sessionIdle       = 30 * time.Minute
 	csrfTTL           = time.Hour
 	flashTTL          = 2 * time.Minute
 	themeTTL          = 365 * 24 * time.Hour
@@ -90,7 +91,7 @@ func (s *Server) sessionFromRequest(r *http.Request) (session, bool) {
 	if err != nil {
 		return session{}, false
 	}
-	return s.sessions.Get(cookie.Value)
+	return s.sessions.Get(cookie.Value, sessionIdle, true)
 }
 
 func sessionFromContext(r *http.Request) (session, bool) {
