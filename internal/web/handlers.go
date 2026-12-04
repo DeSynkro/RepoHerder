@@ -153,7 +153,7 @@ func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	theme := r.FormValue("theme")
-	if theme != "system" && theme != "light" && theme != "dark" {
+	if theme != "light" && theme != "dark" {
 		http.Error(w, "invalid theme", http.StatusBadRequest)
 		return
 	}

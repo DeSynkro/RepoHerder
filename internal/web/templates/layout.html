@@ -3,20 +3,13 @@
   <form method="post" action="/theme">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="return_to" value="{{.Path}}">
-    <input type="hidden" name="theme" value="system">
-    <button class="icon-button theme-button {{if eq .Theme "system"}}active{{end}}" type="submit" title="System theme" aria-label="System theme">{{template "icon-auto"}}</button>
-  </form>
-  <form method="post" action="/theme">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <input type="hidden" name="return_to" value="{{.Path}}">
+    {{if eq .Theme "dark"}}
     <input type="hidden" name="theme" value="light">
-    <button class="icon-button theme-button {{if eq .Theme "light"}}active{{end}}" type="submit" title="Light theme" aria-label="Light theme">{{template "icon-sun"}}</button>
-  </form>
-  <form method="post" action="/theme">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <input type="hidden" name="return_to" value="{{.Path}}">
+    <button class="icon-button theme-button" type="submit" title="Switch to light theme" aria-label="Switch to light theme">{{template "icon-sun"}}</button>
+    {{else}}
     <input type="hidden" name="theme" value="dark">
-    <button class="icon-button theme-button {{if eq .Theme "dark"}}active{{end}}" type="submit" title="Dark theme" aria-label="Dark theme">{{template "icon-moon"}}</button>
+    <button class="icon-button theme-button" type="submit" title="Switch to dark theme" aria-label="Switch to dark theme">{{template "icon-moon"}}</button>
+    {{end}}
   </form>
 </div>
 {{end}}
@@ -36,7 +29,7 @@
 
 {{define "layout"}}
 <!doctype html>
-<html lang="en"{{if ne .Theme "system"}} data-theme="{{.Theme}}"{{end}}>
+<html lang="en" data-theme="{{.Theme}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

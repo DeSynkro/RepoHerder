@@ -483,7 +483,7 @@ Adding validates the URL, root, branch, duplicates and destination, then stores 
 
 - [ ] **Step 8: Add templates and CSS**
 
-Server-rendered layout with a header, add form, repository list, empty state, login and setup pages, with replace and delete confirmations as overlays. No inline scripts or styles. Status badges, last check, local path and action buttons. Light and dark themes via `prefers-color-scheme`.
+Server-rendered layout with a header, add form, repository list, empty state, login and setup pages, with replace and delete confirmations as overlays. No inline scripts or styles. Status badges, last check, local path and action buttons. Dark theme by default, with a single light/dark toggle.
 
 - [ ] **Step 9: Implement `cmd/repoherder/main.go`**
 

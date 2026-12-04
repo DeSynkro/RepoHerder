@@ -1724,6 +1724,22 @@ func TestRepoFragmentIncludesDashboardSummary(t *testing.T) {
 	}
 }
 
+func TestDefaultThemeIsDark(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, `data-theme="dark"`) {
+		t.Fatal("dark theme is not the default")
+	}
+	if !strings.Contains(body, "Switch to light theme") {
+		t.Fatal("theme button does not offer light mode")
+	}
+	if got := strings.Count(body, `action="/theme"`); got != 1 {
+		t.Fatalf("theme forms = %d, want 1", got)
+	}
+}
+
 func TestThemeToggleOnLogin(t *testing.T) {
 	env := newTestEnv(t)
 
@@ -1736,17 +1752,38 @@ func TestThemeToggleOnLogin(t *testing.T) {
 	})
 
 	_, body = env.get(t, "/login")
+	if !strings.Contains(body, `data-theme="dark"`) {
+		t.Fatal("login page is not dark by default")
+	}
 	csrf = extractCSRF(t, body)
 	status, body := env.post(t, "/theme", url.Values{
 		"csrf":      {csrf},
-		"theme":     {"dark"},
+		"theme":     {"light"},
 		"return_to": {"/login"},
 	})
 	if status != http.StatusOK {
 		t.Fatalf("POST /theme = %d, want 200; body:\n%s", status, body)
 	}
-	if !strings.Contains(body, `data-theme="dark"`) {
-		t.Fatal("dark theme was not applied to the login page")
+	if !strings.Contains(body, `data-theme="light"`) {
+		t.Fatal("light theme was not applied to the login page")
+	}
+	if !strings.Contains(body, "Switch to dark theme") {
+		t.Fatal("theme button does not offer dark mode")
+	}
+}
+
+func TestThemeRejectsSystem(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, _ := env.post(t, "/theme", url.Values{
+		"csrf":  {csrf},
+		"theme": {"system"},
+	})
+	if status != http.StatusBadRequest {
+		t.Fatalf("POST /theme system = %d, want 400", status)
 	}
 }
 
@@ -1766,6 +1803,9 @@ func TestThemeCookieOnDashboard(t *testing.T) {
 	}
 	if !strings.Contains(body, `data-theme="light"`) {
 		t.Fatal("light theme was not applied to the dashboard")
+	}
+	if !strings.Contains(body, "Switch to dark theme") {
+		t.Fatal("theme button does not offer dark mode")
 	}
 }
 

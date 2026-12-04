@@ -291,7 +291,7 @@ func parseForm(w http.ResponseWriter, r *http.Request) bool {
 
 func (s *Server) baseData(r *http.Request, title string) pageData {
 	flashKind, flashText := readFlash(r)
-	theme := "system"
+	theme := "dark"
 	if cookie, err := r.Cookie(themeCookieName); err == nil {
 		if cookie.Value == "light" || cookie.Value == "dark" {
 			theme = cookie.Value

@@ -230,8 +230,8 @@ instead of silently starting empty.
   seconds.
 - Manrope is the interface face; OpenMono is used for branches, commit IDs,
   paths and other machine metadata.
-- A theme toggle stores light or dark in the browser; the system preference is
-  the default when no choice has been made.
+- The theme is dark by default. One button toggles between dark and light, and
+  the choice is stored in a browser cookie.
 - Action results appear as bottom-left toasts. Sync and pause actions refresh
   the dashboard in place so the page keeps its scroll position.
 - Search by category, owner, name, path or status.
@@ -253,8 +253,8 @@ instead of silently starting empty.
   an explicit checkbox to delete the local checkout as well.
 - Login and first-run setup are separate pages. Replace and delete
   confirmations are overlays on the dashboard.
-- The theme toggle stores light or dark in the browser; the system preference
-  is the default until a choice is made.
+- The theme is dark by default, with a single button toggling between dark and
+  light.
 
 ## Decisions
 
