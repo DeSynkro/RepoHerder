@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/desynkro/repoherder/internal/gitops"
+	"github.com/desynkro/repoherder/internal/notify"
 	"github.com/desynkro/repoherder/internal/scheduler"
 	"github.com/desynkro/repoherder/internal/store"
 )
@@ -146,7 +147,29 @@ func testLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
+type fakeNotifier struct {
+	mu     sync.Mutex
+	events []notify.Event
+}
+
+func (f *fakeNotifier) Notify(event notify.Event) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events = append(f.events, event)
+}
+
+func (f *fakeNotifier) list() []notify.Event {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]notify.Event(nil), f.events...)
+}
+
 func newScheduler(t *testing.T, fake *fakeGit) (*scheduler.Scheduler, *store.Store, store.Repo) {
+	t.Helper()
+	return newSchedulerWithNotifier(t, fake, nil)
+}
+
+func newSchedulerWithNotifier(t *testing.T, fake *fakeGit, notifier notify.Notifier) (*scheduler.Scheduler, *store.Store, store.Repo) {
 	t.Helper()
 
 	dir := t.TempDir()
@@ -169,7 +192,7 @@ func newScheduler(t *testing.T, fake *fakeGit) (*scheduler.Scheduler, *store.Sto
 		t.Fatal(err)
 	}
 
-	s := scheduler.New(st, fake, 15*time.Minute, time.Minute, 2, testLogger())
+	s := scheduler.New(st, fake, 15*time.Minute, time.Minute, 2, notifier, testLogger())
 	return s, st, repo
 }
 
@@ -349,6 +372,69 @@ func TestAutoRepairLocalOnlyCommit(t *testing.T) {
 	}
 }
 
+func TestNotifierEmitsUpdated(t *testing.T) {
+	fake := newFakeGit()
+	fake.remoteHead = "remote-new"
+	notifier := &fakeNotifier{}
+	s, _, repo := newSchedulerWithNotifier(t, fake, notifier)
+
+	s.RunOnce(context.Background(), time.Now())
+
+	events := notifier.list()
+	if len(events) != 1 || events[0].Type != notify.EventUpdated {
+		t.Fatalf("events = %+v", events)
+	}
+	if events[0].RepoID != repo.ID || events[0].Commit != "remote-new" {
+		t.Fatalf("event = %+v", events[0])
+	}
+}
+
+func TestNotifierEmitsDivergedAndError(t *testing.T) {
+	diverged := newFakeGit()
+	diverged.remoteHead = "remote-new"
+	diverged.ffErr = errors.New("not a fast-forward")
+	notifier := &fakeNotifier{}
+	s, _, _ := newSchedulerWithNotifier(t, diverged, notifier)
+	s.RunOnce(context.Background(), time.Now())
+	events := notifier.list()
+	if len(events) != 1 || events[0].Type != notify.EventDiverged {
+		t.Fatalf("diverged events = %+v", events)
+	}
+
+	failing := newFakeGit()
+	failing.remoteErr = errors.New("network down")
+	errorNotifier := &fakeNotifier{}
+	s2, _, _ := newSchedulerWithNotifier(t, failing, errorNotifier)
+	s2.RunOnce(context.Background(), time.Now())
+	events = errorNotifier.list()
+	if len(events) != 1 || events[0].Type != notify.EventError {
+		t.Fatalf("error events = %+v", events)
+	}
+}
+
+func TestNotifierEmitsRepaired(t *testing.T) {
+	fake := newFakeGit()
+	fake.remoteHead = "remote-new"
+	fake.localHead = "local-old"
+	fake.ffErr = errors.New("not a fast-forward")
+	notifier := &fakeNotifier{}
+	s, st, repo := newSchedulerWithNotifier(t, fake, notifier)
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Update(repo.ID, func(current *store.Repo) { current.AutoRepair = true }); err != nil {
+		t.Fatal(err)
+	}
+
+	s.RunOnce(context.Background(), time.Now())
+
+	events := notifier.list()
+	if len(events) != 1 || events[0].Type != notify.EventRepaired {
+		t.Fatalf("events = %+v", events)
+	}
+}
+
 func TestRunOnceKeepsDirtyRepository(t *testing.T) {
 	fake := newFakeGit()
 	fake.remoteHead = "remote-new"
@@ -453,7 +539,7 @@ func TestFailureKeepsLongInterval(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s := scheduler.New(st, fake, 2*time.Hour, time.Minute, 1, testLogger())
+	s := scheduler.New(st, fake, 2*time.Hour, time.Minute, 1, nil, testLogger())
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	s.RunOnce(context.Background(), now)
 
@@ -520,7 +606,7 @@ func newReplaceRepo(t *testing.T, withCloneError, keep bool) (*fakeGit, *store.S
 
 func TestFailedReplaceRestoresOldFolder(t *testing.T) {
 	fake, st, repo, _ := newReplaceRepo(t, true, true)
-	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, testLogger())
+	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, nil, testLogger())
 
 	s.RunOnce(context.Background(), time.Now())
 
@@ -538,7 +624,7 @@ func TestFailedReplaceRestoresOldFolder(t *testing.T) {
 
 func TestSuccessfulReplaceDiscardsOldFolder(t *testing.T) {
 	fake, st, repo, backup := newReplaceRepo(t, false, false)
-	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, testLogger())
+	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, nil, testLogger())
 
 	s.RunOnce(context.Background(), time.Now())
 
@@ -556,7 +642,7 @@ func TestSuccessfulReplaceDiscardsOldFolder(t *testing.T) {
 
 func TestSuccessfulReplaceKeepsBackupWhenRequested(t *testing.T) {
 	fake, st, repo, backup := newReplaceRepo(t, false, true)
-	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, testLogger())
+	s := scheduler.New(st, fake, time.Minute, time.Minute, 1, nil, testLogger())
 
 	s.RunOnce(context.Background(), time.Now())
 

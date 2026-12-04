@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/desynkro/repoherder/internal/gitops"
+	"github.com/desynkro/repoherder/internal/notify"
 	"github.com/desynkro/repoherder/internal/store"
 )
 
@@ -40,6 +41,7 @@ type Git interface {
 type Scheduler struct {
 	store         *store.Store
 	git           Git
+	notifier      notify.Notifier
 	interval      time.Duration
 	timeout       time.Duration
 	maxConcurrent int
@@ -52,7 +54,7 @@ type Scheduler struct {
 
 // New creates a scheduler. Intervals below zero fall back to 15 minutes and a
 // non-positive concurrency falls back to one worker.
-func New(st *store.Store, git Git, interval, timeout time.Duration, maxConcurrent int, logger *slog.Logger) *Scheduler {
+func New(st *store.Store, git Git, interval, timeout time.Duration, maxConcurrent int, notifier notify.Notifier, logger *slog.Logger) *Scheduler {
 	if interval <= 0 {
 		interval = 15 * time.Minute
 	}
@@ -65,6 +67,7 @@ func New(st *store.Store, git Git, interval, timeout time.Duration, maxConcurren
 	return &Scheduler{
 		store:         st,
 		git:           git,
+		notifier:      notifier,
 		interval:      interval,
 		timeout:       timeout,
 		maxConcurrent: maxConcurrent,
@@ -257,8 +260,9 @@ func (s *Scheduler) clone(ctx context.Context, repo store.Repo, now time.Time) e
 	if err := s.discardReplaceBackup(repo); err != nil {
 		s.logger.Warn("remove replaced checkout", "repo", repo.ID, "path", repo.ReplaceBackup, "error", err)
 	}
+	wasRepair := repo.ReplaceBackup != ""
 
-	return s.update(repo.ID, func(current *store.Repo) {
+	if err := s.update(repo.ID, func(current *store.Repo) {
 		current.Branch = branch
 		current.Status = "ok"
 		current.Message = ""
@@ -270,7 +274,13 @@ func (s *Scheduler) clone(ctx context.Context, repo store.Repo, now time.Time) e
 		current.NextCheckAt = now.Add(s.interval)
 		current.ReplaceBackup = ""
 		current.ReplaceKeep = false
-	})
+	}); err != nil {
+		return err
+	}
+	if wasRepair {
+		s.emit(repo, notify.EventRepaired, branch, "ok", "Checkout repaired.", head, now)
+	}
+	return nil
 }
 
 // failClone marks a first checkout as failed. If the repository is replacing an
@@ -388,7 +398,7 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 		}
 		return s.record(repo, branch, head, commitAt, now, "diverged", "local commits are not on the remote; use repair to match")
 	}
-	return s.update(repo.ID, func(current *store.Repo) {
+	if err := s.update(repo.ID, func(current *store.Repo) {
 		current.Branch = branch
 		current.Status = "updated"
 		current.Message = ""
@@ -398,7 +408,11 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 		current.LastUpdatedAt = now
 		current.Failures = 0
 		current.NextCheckAt = now.Add(s.interval)
-	})
+	}); err != nil {
+		return err
+	}
+	s.emit(repo, notify.EventUpdated, branch, "updated", "", head, now)
+	return nil
 }
 
 // repairCheckout moves a diverged checkout to a timestamped backup and clones
@@ -441,6 +455,24 @@ func (s *Scheduler) backupPath(path string, now time.Time) string {
 	return backup
 }
 
+func (s *Scheduler) emit(repo store.Repo, eventType, branch, status, message, commit string, now time.Time) {
+	if s.notifier == nil {
+		return
+	}
+	s.notifier.Notify(notify.Event{
+		Type:    eventType,
+		RepoID:  repo.ID,
+		Owner:   repo.Owner,
+		Name:    repo.Name,
+		URL:     repo.URL,
+		Branch:  branch,
+		Commit:  commit,
+		Status:  status,
+		Message: message,
+		Time:    now,
+	})
+}
+
 func (s *Scheduler) setStatus(id, status, message string, now time.Time) error {
 	return s.update(id, func(repo *store.Repo) {
 		repo.Status = status
@@ -451,7 +483,7 @@ func (s *Scheduler) setStatus(id, status, message string, now time.Time) error {
 }
 
 func (s *Scheduler) record(repo store.Repo, branch, head string, commitAt, now time.Time, status, message string) error {
-	return s.update(repo.ID, func(current *store.Repo) {
+	if err := s.update(repo.ID, func(current *store.Repo) {
 		current.Branch = branch
 		current.Status = status
 		current.Message = message
@@ -460,7 +492,13 @@ func (s *Scheduler) record(repo store.Repo, branch, head string, commitAt, now t
 		current.LastCheckedAt = now
 		current.Failures = 0
 		current.NextCheckAt = now.Add(s.interval)
-	})
+	}); err != nil {
+		return err
+	}
+	if status == "diverged" && repo.Status != "diverged" {
+		s.emit(repo, notify.EventDiverged, branch, status, message, head, now)
+	}
+	return nil
 }
 
 func (s *Scheduler) fail(repo store.Repo, now time.Time, status string, cause error) error {
@@ -476,6 +514,9 @@ func (s *Scheduler) fail(repo store.Repo, now time.Time, status string, cause er
 	})
 	if updateErr != nil {
 		return updateErr
+	}
+	if repo.Status != "error" && repo.Status != "unreachable" {
+		s.emit(repo, notify.EventError, repo.Branch, status, message, repo.LastCommit, now)
 	}
 	return cause
 }

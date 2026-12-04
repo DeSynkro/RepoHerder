@@ -17,6 +17,7 @@ import (
 
 	"github.com/desynkro/repoherder/internal/config"
 	"github.com/desynkro/repoherder/internal/gitops"
+	"github.com/desynkro/repoherder/internal/notify"
 	"github.com/desynkro/repoherder/internal/scheduler"
 	"github.com/desynkro/repoherder/internal/store"
 	"github.com/desynkro/repoherder/internal/web"
@@ -56,8 +57,9 @@ func run() error {
 		return err
 	}
 
+	sender := notify.New(st, logger)
 	runner := gitops.New("git", cfg.GitTimeout, credentialsForRunner(cfg), "https")
-	worker := scheduler.New(st, runner, cfg.CheckInterval, cfg.GitTimeout, cfg.MaxConcurrent, logger)
+	worker := scheduler.New(st, runner, cfg.CheckInterval, cfg.GitTimeout, cfg.MaxConcurrent, sender, logger)
 	if err := worker.Recover(); err != nil {
 		return fmt.Errorf("recover stale sync state: %w", err)
 	}
