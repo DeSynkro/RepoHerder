@@ -923,6 +923,37 @@ svg {
   padding-right: 4px;
 }
 
+.branch-warning {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+
+.branch-warning p {
+  margin: 0;
+}
+
+.branch-conflicts {
+  margin: 0;
+  max-height: 120px;
+  overflow-y: auto;
+  padding-left: 18px;
+}
+
+.branch-conflicts code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.branch-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .add-advanced {
   border-top: 1px solid var(--line);
   margin-top: 14px;

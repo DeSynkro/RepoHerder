@@ -70,6 +70,8 @@ type pageData struct {
 	BranchesOpen      bool
 	BranchRepo        string
 	Branches          []branchOption
+	BranchConflicts   []string
+	BranchKeep        bool
 	ReplacePath       string
 	ReplaceBackupName string
 	FormKeepBackup    bool

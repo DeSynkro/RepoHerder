@@ -572,6 +572,104 @@ func TestAddSelectedBranches(t *testing.T) {
 	}
 }
 
+func TestAddBranchesOffersReplaceForExistingFolder(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	destination := filepath.Join(env.cfg.Roots[0].Path, "owner", "repo")
+	if err := os.MkdirAll(destination, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(destination, "old.txt"), []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	values := url.Values{
+		"url":    {"https://github.com/owner/repo"},
+		"root":   {env.cfg.Roots[0].Path},
+		"csrf":   {csrf},
+		"branch": {"main", "dev"},
+	}
+	status, body := env.post(t, "/repos/branches/add", values)
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos/branches/add = %d, want picker 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "Some folders already exist") {
+		t.Fatalf("replace warning is missing; body:\n%s", body)
+	}
+	if !strings.Contains(body, `name="replace"`) || !strings.Contains(body, `name="keep_backup"`) {
+		t.Fatalf("replace and backup options are missing; body:\n%s", body)
+	}
+	if len(env.store.Repos()) != 0 {
+		t.Fatal("repository was added before the replace confirmation")
+	}
+
+	values.Set("replace", "yes")
+	values.Set("keep_backup", "yes")
+	csrf = extractCSRF(t, body)
+	values.Set("csrf", csrf)
+	status, body = env.post(t, "/repos/branches/add", values)
+	if status != http.StatusOK {
+		t.Fatalf("POST replace = %d, want dashboard 200; body:\n%s", status, body)
+	}
+
+	repos := env.store.Repos()
+	if len(repos) != 2 {
+		t.Fatalf("repos = %d, want 2", len(repos))
+	}
+	var mainRepo, devRepo store.Repo
+	for _, repo := range repos {
+		switch repo.Branch {
+		case "main":
+			mainRepo = repo
+		case "dev":
+			devRepo = repo
+		}
+	}
+	if !strings.HasPrefix(mainRepo.ReplaceBackup, destination+".bak.") {
+		t.Fatalf("replace backup = %q", mainRepo.ReplaceBackup)
+	}
+	if !mainRepo.ReplaceKeep {
+		t.Fatal("replace keep flag is not set")
+	}
+	if _, err := os.Stat(filepath.Join(mainRepo.ReplaceBackup, "old.txt")); err != nil {
+		t.Fatalf("old folder was not kept: %v", err)
+	}
+	if devRepo.Folder != "repo-dev" {
+		t.Fatalf("dev folder = %q, want repo-dev", devRepo.Folder)
+	}
+	if _, err := os.Stat(destination); !os.IsNotExist(err) {
+		t.Fatalf("destination still exists after the replace: %v", err)
+	}
+}
+
+func TestBranchPickerSelectAll(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/branches", url.Values{
+		"url":        {"https://github.com/owner/repo"},
+		"root":       {env.cfg.Roots[0].Path},
+		"csrf":       {csrf},
+		"select_all": {"yes"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST select all = %d, want 200; body:\n%s", status, body)
+	}
+	for _, branch := range []string{"dev", "main"} {
+		if !strings.Contains(body, `value="`+branch+`" checked`) {
+			t.Fatalf("%s is not checked after select all; body:\n%s", branch, body)
+		}
+	}
+	if !strings.Contains(body, `name="select_all" value="yes"`) {
+		t.Fatalf("select all button is missing; body:\n%s", body)
+	}
+}
+
 func TestAddBranchesRequiresSelection(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)

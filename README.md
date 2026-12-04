@@ -88,6 +88,10 @@ tick the extra branches in the picker. RepoHerder stores each extra checkout as
 `<name>-<branch>`, for example `site-dev` or `site-feature-foo`. Adding the same
 branch twice is refused.
 
+If a selected branch already has a folder, the picker lists it and asks before
+replacing. The old folder is kept as a timestamped backup by default. **Select
+all** ticks every branch that is not already tracked.
+
 If a folder already exists at the destination, RepoHerder shows a confirmation
 over the dashboard instead of overwriting it. The backup box is ticked by
 default and keeps the old folder as `<name>.bak.<timestamp>`; untick it to delete the old

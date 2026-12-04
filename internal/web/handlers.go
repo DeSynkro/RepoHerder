@@ -628,7 +628,14 @@ func (s *Server) parseAddOptions(r *http.Request) (addForm, string) {
 // prepareAddForm applies the duplicate rules, chooses the checkout folder and
 // derives the final destination.
 func (s *Server) prepareAddForm(form addForm) (addForm, string) {
-	existing := s.reposForURL(form.URL)
+	return s.prepareAddFormWith(form, nil)
+}
+
+// prepareAddFormWith treats extra repositories as already present. The branch
+// picker uses it so branches selected together get distinct folders before any
+// of them are saved.
+func (s *Server) prepareAddFormWith(form addForm, extra []store.Repo) (addForm, string) {
+	existing := append(s.reposForURL(form.URL), extra...)
 	if len(existing) > 0 {
 		for _, repo := range existing {
 			if repo.Branch == form.Branch {
@@ -853,7 +860,13 @@ func (s *Server) handleBranchPicker(w http.ResponseWriter, r *http.Request) {
 		redirectWith(w, r, "/", "", problem)
 		return
 	}
+	s.renderBranchPicker(w, r, form, nil, r.FormValue("select_all") == "yes", nil, true)
+}
 
+// renderBranchPicker draws the branch list over the dashboard. A nil selected
+// map means this is the first view and the default branch is ticked; a non-nil
+// map preserves the branches from a previous submission.
+func (s *Server) renderBranchPicker(w http.ResponseWriter, r *http.Request, form addForm, selected map[string]bool, selectAll bool, conflicts []string, keep bool) {
 	list, err := s.branches.ListBranches(r.Context(), form.URL)
 	if err != nil {
 		s.logger.Warn("list branches", "url", form.URL, "error", err)
@@ -861,23 +874,7 @@ func (s *Server) handleBranchPicker(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tracked := make(map[string]bool)
-	for _, repo := range s.reposForURL(form.URL) {
-		if repo.Branch != "" {
-			tracked[repo.Branch] = true
-		}
-	}
-	options := make([]branchOption, 0, len(list.Names))
-	for _, name := range list.Names {
-		isDefault := name == list.Default
-		isTracked := tracked[name]
-		options = append(options, branchOption{
-			Name:    name,
-			Default: isDefault,
-			Tracked: isTracked,
-			Checked: isDefault || isTracked,
-		})
-	}
+	options := s.branchOptions(form.URL, list, selected, selectAll)
 	if len(options) == 0 {
 		redirectWith(w, r, "/", "", "That repository has no branches to add.")
 		return
@@ -895,8 +892,45 @@ func (s *Server) handleBranchPicker(w http.ResponseWriter, r *http.Request) {
 	data.BranchesOpen = true
 	data.BranchRepo = form.Ref.Owner + "/" + form.Ref.Name
 	data.Branches = options
+	data.BranchConflicts = conflicts
+	data.BranchKeep = keep
 	setAddFormData(&data, form)
 	s.render(w, "index.html", http.StatusOK, data)
+}
+
+func (s *Server) branchOptions(url string, list gitops.BranchList, selected map[string]bool, selectAll bool) []branchOption {
+	tracked := make(map[string]bool)
+	for _, repo := range s.reposForURL(url) {
+		if repo.Branch != "" {
+			tracked[repo.Branch] = true
+		}
+	}
+
+	options := make([]branchOption, 0, len(list.Names))
+	for _, name := range list.Names {
+		isTracked := tracked[name]
+		checked := isTracked
+		switch {
+		case selectAll && !isTracked:
+			checked = true
+		case selected != nil:
+			checked = checked || selected[name]
+		default:
+			checked = checked || name == list.Default
+		}
+		options = append(options, branchOption{
+			Name:    name,
+			Default: name == list.Default,
+			Tracked: isTracked,
+			Checked: checked,
+		})
+	}
+	return options
+}
+
+type branchCandidate struct {
+	form     addForm
+	conflict bool
 }
 
 func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
@@ -922,8 +956,13 @@ func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
 		redirectWith(w, r, "/", "", "Select at least one branch to add.")
 		return
 	}
+	replace := r.FormValue("replace") == "yes"
+	keep := r.FormValue("keep_backup") == "yes"
 
-	added := 0
+	selectedSet := make(map[string]bool)
+	var candidates []branchCandidate
+	var pending []store.Repo
+	var conflicts []string
 	var skipped []string
 	seen := make(map[string]bool)
 	for _, branch := range selected {
@@ -932,6 +971,7 @@ func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		seen[branch] = true
+		selectedSet[branch] = true
 		if !gitops.ValidBranch(branch) {
 			skipped = append(skipped, branch+" (invalid branch name)")
 			continue
@@ -941,7 +981,7 @@ func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
 		candidate.Branch = branch
 		candidate.Folder = ""
 		candidate.Destination = ""
-		prepared, reason := s.prepareAddForm(candidate)
+		prepared, reason := s.prepareAddFormWith(candidate, pending)
 		if reason != "" {
 			skipped = append(skipped, branch+" ("+reason+")")
 			continue
@@ -950,17 +990,64 @@ func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
 			skipped = append(skipped, branch+" (already tracked)")
 			continue
 		}
-		if _, err := os.Lstat(prepared.Destination); err == nil {
-			skipped = append(skipped, branch+" (folder already exists)")
-			continue
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			skipped = append(skipped, branch+" ("+err.Error()+")")
+		pathTaken := false
+		for _, other := range pending {
+			if other.Path == prepared.Destination {
+				pathTaken = true
+				break
+			}
+		}
+		if pathTaken {
+			skipped = append(skipped, branch+" (checkout name already used)")
 			continue
 		}
 
-		repo := s.repoFromForm(prepared)
-		if err := s.store.Add(repo); err != nil {
+		accepted := false
+		info, err := os.Lstat(prepared.Destination)
+		switch {
+		case err == nil:
+			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+				skipped = append(skipped, branch+" (destination is not a folder)")
+				continue
+			}
+			candidates = append(candidates, branchCandidate{form: prepared, conflict: true})
+			conflicts = append(conflicts, prepared.Destination)
+			accepted = true
+		case errors.Is(err, fs.ErrNotExist):
+			candidates = append(candidates, branchCandidate{form: prepared})
+			accepted = true
+		default:
 			skipped = append(skipped, branch+" ("+err.Error()+")")
+		}
+		if accepted {
+			pending = append(pending, s.repoFromForm(prepared))
+		}
+	}
+
+	if len(conflicts) > 0 && !replace {
+		s.renderBranchPicker(w, r, form, selectedSet, false, conflicts, true)
+		return
+	}
+
+	added := 0
+	replaced := 0
+	for _, candidate := range candidates {
+		repo := s.repoFromForm(candidate.form)
+		if candidate.conflict {
+			backup := s.replaceBackupPath(candidate.form.Destination)
+			if err := os.Rename(candidate.form.Destination, backup); err != nil {
+				skipped = append(skipped, candidate.form.Branch+" (could not move the folder aside)")
+				continue
+			}
+			repo.ReplaceBackup = backup
+			repo.ReplaceKeep = keep
+			replaced++
+		}
+		if err := s.store.Add(repo); err != nil {
+			if repo.ReplaceBackup != "" {
+				_ = os.Rename(repo.ReplaceBackup, candidate.form.Destination)
+			}
+			skipped = append(skipped, candidate.form.Branch+" ("+err.Error()+")")
 			continue
 		}
 		added++
@@ -968,6 +1055,12 @@ func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
 	}
 
 	message := "Added " + branchCount(added) + "."
+	if replaced > 0 {
+		message += " Replaced " + folderCount(replaced) + "."
+		if keep {
+			message += " Backups kept."
+		}
+	}
 	if added == 0 {
 		message = "No branches were added."
 	}
@@ -979,6 +1072,13 @@ func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirectWith(w, r, "/#repositories", message, "")
+}
+
+func folderCount(count int) string {
+	if count == 1 {
+		return "1 existing folder"
+	}
+	return fmt.Sprintf("%d existing folders", count)
 }
 
 func branchCount(count int) string {

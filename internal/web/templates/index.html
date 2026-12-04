@@ -276,6 +276,26 @@
       {{if .FormIncludeHost}}<input type="hidden" name="include_host" value="yes">{{end}}
       {{if .FormCustom}}<input type="hidden" name="custom_dir" value="yes">{{end}}
 
+      {{if .BranchConflicts}}
+      <div class="branch-warning">
+        <p><strong>Some folders already exist.</strong> These checkouts would need to be replaced:</p>
+        <ul class="branch-conflicts">{{range .BranchConflicts}}<li><code>{{.}}</code></li>{{end}}</ul>
+        <p class="danger-hint"><strong>Replacing a folder moves it aside.</strong> Local changes, uploads and untracked files are only kept when the backup box stays ticked.</p>
+        <label class="checkbox-row">
+          <input type="checkbox" name="replace" value="yes">
+          <span>Replace the existing folders</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" name="keep_backup" value="yes" {{if .BranchKeep}}checked{{end}}>
+          <span>Keep the old folders as timestamped backups</span>
+        </label>
+      </div>
+      {{end}}
+
+      <div class="branch-tools">
+        <button class="button button-quiet button-small" type="submit" formaction="/repos/branches" name="select_all" value="yes">Select all</button>
+      </div>
+
       <div class="branch-list">
         {{range .Branches}}
         <label class="checkbox-row branch-row">

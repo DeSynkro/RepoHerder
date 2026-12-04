@@ -72,12 +72,15 @@ to safe path components; slashes, `..`, control characters and similar names
 are rejected. An existing destination is never overwritten without an explicit
 confirmation.
 
-Replacing a folder moves it to a sibling named `<destination>.bak.<timestamp>` before
-cloning. If that name is taken, a timestamp is added. The backup is kept by
-default; unticking the box deletes it only after the clone succeeds. If the
-clone fails, the old folder is moved back either way. The overlay warns that
-local changes, uploads and untracked files are only kept when the backup is
-kept.
+The branch picker uses the same confirmation before replacing any selected
+folder.
+
+Replacing a folder moves it to a sibling named
+`<destination>.bak.<timestamp>` before cloning. If two replacements happen in
+the same second, a short suffix is added. The backup is kept by default;
+unticking the box deletes it only after the clone succeeds. If the clone fails,
+the old folder is moved back either way. The overlay warns that local changes,
+uploads and untracked files are only kept when the backup is kept.
 
 The web UI never accepts a free-text host path. To add a location, set
 `REPOHERDER_HOST_PATH_1..5` in `.env`; Compose mounts those paths at
