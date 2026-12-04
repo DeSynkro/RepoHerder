@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/desynkro/repoherder/internal/store"
 )
 
 func (s *Sender) timeNow() time.Time {
@@ -119,11 +121,12 @@ type discordEmbed struct {
 }
 
 type discordMessage struct {
-	Username string         `json:"username"`
-	Embeds   []discordEmbed `json:"embeds"`
+	Username  string         `json:"username,omitempty"`
+	AvatarURL string         `json:"avatar_url,omitempty"`
+	Embeds    []discordEmbed `json:"embeds"`
 }
 
-func discordPayload(event Event, text string) discordMessage {
+func discordPayload(settings store.NotificationSettings, event Event, text string) discordMessage {
 	fields := []discordField{{Name: "Event", Value: eventLabel(event.Type), Inline: true}}
 	if event.Status != "" && event.Type != "test" {
 		fields = append(fields, discordField{Name: "Status", Value: event.Status, Inline: true})
@@ -134,8 +137,7 @@ func discordPayload(event Event, text string) discordMessage {
 	if event.Commit != "" {
 		fields = append(fields, discordField{Name: "Commit", Value: "`" + shortCommit(event.Commit) + "`", Inline: true})
 	}
-	return discordMessage{
-		Username: "RepoHerder",
+	message := discordMessage{
 		Embeds: []discordEmbed{{
 			Title:       eventTitle(event),
 			Description: text,
@@ -145,6 +147,11 @@ func discordPayload(event Event, text string) discordMessage {
 			Timestamp:   event.Time.UTC().Format(time.RFC3339),
 		}},
 	}
+	if !settings.DisableBranding {
+		message.Username = "RepoHerder"
+		message.AvatarURL = BrandIconURL
+	}
+	return message
 }
 
 func slackText(event Event, text string) string {
@@ -167,14 +174,16 @@ type genericMessage struct {
 	Event      string            `json:"event"`
 	Title      string            `json:"title"`
 	Text       string            `json:"text"`
+	Source     string            `json:"source,omitempty"`
+	Icon       string            `json:"icon,omitempty"`
 	Repository genericRepository `json:"repository"`
 	Status     string            `json:"status,omitempty"`
 	Message    string            `json:"message,omitempty"`
 	Time       string            `json:"time"`
 }
 
-func genericPayload(event Event, text string) genericMessage {
-	return genericMessage{
+func genericPayload(settings store.NotificationSettings, event Event, text string) genericMessage {
+	message := genericMessage{
 		Event: event.Type,
 		Title: eventTitle(event),
 		Text:  text,
@@ -190,4 +199,9 @@ func genericPayload(event Event, text string) genericMessage {
 		Message: event.Message,
 		Time:    event.Time.UTC().Format(time.RFC3339),
 	}
+	if !settings.DisableBranding {
+		message.Source = "RepoHerder"
+		message.Icon = BrandIconURL
+	}
+	return message
 }

@@ -34,12 +34,13 @@ type State struct {
 
 // NotificationSettings is the single outbound webhook configuration.
 type NotificationSettings struct {
-	Enabled      bool     `json:"enabled,omitempty"`
-	URL          string   `json:"url,omitempty"`
-	Format       string   `json:"format,omitempty"`
-	Events       []string `json:"events,omitempty"`
-	AllRepos     bool     `json:"all_repos,omitempty"`
-	Repositories []string `json:"repositories,omitempty"`
+	Enabled         bool     `json:"enabled,omitempty"`
+	URL             string   `json:"url,omitempty"`
+	Format          string   `json:"format,omitempty"`
+	Events          []string `json:"events,omitempty"`
+	AllRepos        bool     `json:"all_repos,omitempty"`
+	DisableBranding bool     `json:"disable_branding,omitempty"`
+	Repositories    []string `json:"repositories,omitempty"`
 }
 
 // Repo is one tracked repository.

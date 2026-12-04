@@ -90,8 +90,9 @@ func TestMatches(t *testing.T) {
 
 func TestPayloadFormats(t *testing.T) {
 	event := testEvent()
+	settings := store.NotificationSettings{}
 
-	discord, contentType, _, err := payload(FormatDiscord, event)
+	discord, contentType, _, err := payload(FormatDiscord, settings, event)
 	if err != nil || contentType != "application/json" {
 		t.Fatalf("discord payload error: %v", err)
 	}
@@ -103,13 +104,16 @@ func TestPayloadFormats(t *testing.T) {
 	if len(embeds) != 1 || !strings.Contains(string(discord), "owner/repo") {
 		t.Fatalf("discord payload = %s", discord)
 	}
+	if !strings.Contains(string(discord), `"avatar_url"`) || !strings.Contains(string(discord), `"username":"RepoHerder"`) {
+		t.Fatalf("discord branding is missing: %s", discord)
+	}
 
-	slack, _, _, err := payload(FormatSlack, event)
+	slack, _, _, err := payload(FormatSlack, settings, event)
 	if err != nil || !strings.Contains(string(slack), `"text"`) || !strings.Contains(string(slack), "owner/repo") {
 		t.Fatalf("slack payload = %s, %v", slack, err)
 	}
 
-	ntfy, _, headers, err := payload(FormatNtfy, event)
+	ntfy, _, headers, err := payload(FormatNtfy, settings, event)
 	if err != nil || !strings.Contains(string(ntfy), "owner/repo") {
 		t.Fatalf("ntfy payload = %s, %v", ntfy, err)
 	}
@@ -117,7 +121,7 @@ func TestPayloadFormats(t *testing.T) {
 		t.Fatalf("ntfy headers = %v", headers)
 	}
 
-	generic, _, _, err := payload(FormatGeneric, event)
+	generic, _, _, err := payload(FormatGeneric, settings, event)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,6 +131,18 @@ func TestPayloadFormats(t *testing.T) {
 	}
 	if genericBody["event"] != EventUpdated || genericBody["title"] != "owner/repo" {
 		t.Fatalf("generic payload = %s", generic)
+	}
+	if genericBody["source"] != "RepoHerder" {
+		t.Fatalf("generic branding is missing: %s", generic)
+	}
+
+	plain := store.NotificationSettings{DisableBranding: true}
+	plainDiscord, _, _, err := payload(FormatDiscord, plain, event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(plainDiscord), "avatar_url") || strings.Contains(string(plainDiscord), "username") {
+		t.Fatalf("branding was not disabled: %s", plainDiscord)
 	}
 }
 

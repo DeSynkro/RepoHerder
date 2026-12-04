@@ -14,6 +14,7 @@ The generated brand assets are:
 - `lockup-auth.svg`, `lockup-auth-dark.svg` — centred vertical lockups for the
   login page
 - `desynkro.png` — the DeSynkro author mark used at the bottom of the README
+- `repoherder-icon.png` — the public PNG avatar used in notifications
 
 Rebuild everything after editing the source art:
 

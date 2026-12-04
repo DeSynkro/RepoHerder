@@ -443,10 +443,23 @@ func (s *Server) notificationEventOptions(settings store.NotificationSettings) [
 func (s *Server) notificationRepoOptions(settings store.NotificationSettings) []notificationRepoOption {
 	repos := s.store.Repos()
 	sortRepos(repos, sortOwner)
+	counts := make(map[string]int, len(repos))
+	for _, repo := range repos {
+		counts[strings.ToLower(repo.Owner+"/"+repo.Name)]++
+	}
 	options := make([]notificationRepoOption, 0, len(repos))
 	for _, repo := range repos {
+		branch := ""
+		key := strings.ToLower(repo.Owner + "/" + repo.Name)
+		if counts[key] > 1 {
+			branch = repo.Branch
+			if branch == "" {
+				branch = "default"
+			}
+		}
 		options = append(options, notificationRepoOption{
 			Repo:    repo,
+			Branch:  branch,
 			Checked: stringIn(settings.Repositories, repo.ID),
 		})
 	}
@@ -471,10 +484,11 @@ func (s *Server) handleNotificationsGet(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) parseNotificationSettings(r *http.Request) (store.NotificationSettings, string) {
 	settings := store.NotificationSettings{
-		Enabled:  r.FormValue("enabled") == "yes",
-		URL:      strings.TrimSpace(r.FormValue("url")),
-		Format:   strings.TrimSpace(r.FormValue("format")),
-		AllRepos: r.FormValue("all_repos") == "yes",
+		Enabled:         r.FormValue("enabled") == "yes",
+		URL:             strings.TrimSpace(r.FormValue("url")),
+		Format:          strings.TrimSpace(r.FormValue("format")),
+		AllRepos:        r.FormValue("all_repos") == "yes",
+		DisableBranding: r.FormValue("branding") != "yes",
 	}
 	if settings.Format == "" {
 		settings.Format = notify.FormatAuto

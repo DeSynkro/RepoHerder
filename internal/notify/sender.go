@@ -21,6 +21,9 @@ const (
 	FormatSlack   = "slack"
 	FormatNtfy    = "ntfy"
 	FormatGeneric = "generic"
+
+	// BrandIconURL is the public avatar used in branded notifications.
+	BrandIconURL = "https://raw.githubusercontent.com/DeSynkro/RepoHerder/main/logos/repoherder-icon.png"
 )
 
 // Sender turns repository events into webhook requests. Delivery happens on a
@@ -130,7 +133,7 @@ func (s *Sender) Send(ctx context.Context, settings store.NotificationSettings, 
 		format = DetectFormat(settings.URL)
 	}
 
-	body, contentType, headers, err := payload(format, event)
+	body, contentType, headers, err := payload(format, settings, event)
 	if err != nil {
 		return err
 	}
@@ -220,23 +223,31 @@ func DetectFormat(raw string) string {
 	}
 }
 
-func payload(format string, event Event) ([]byte, string, map[string]string, error) {
+func payload(format string, settings store.NotificationSettings, event Event) ([]byte, string, map[string]string, error) {
 	text := eventText(event)
 	switch format {
 	case FormatDiscord:
-		body, err := json.Marshal(discordPayload(event, text))
+		body, err := json.Marshal(discordPayload(settings, event, text))
 		return body, "application/json", nil, err
 	case FormatSlack:
-		body, err := json.Marshal(map[string]string{"text": slackText(event, text)})
+		message := map[string]string{"text": slackText(event, text)}
+		if !settings.DisableBranding {
+			message["username"] = "RepoHerder"
+			message["icon_url"] = BrandIconURL
+		}
+		body, err := json.Marshal(message)
 		return body, "application/json", nil, err
 	case FormatNtfy:
 		headers := map[string]string{
 			"Title": "RepoHerder: " + eventTitle(event),
 			"Tags":  ntfyTag(event.Type),
 		}
+		if !settings.DisableBranding {
+			headers["Icon"] = BrandIconURL
+		}
 		return []byte(text), "text/plain; charset=utf-8", headers, nil
 	default:
-		body, err := json.Marshal(genericPayload(event, text))
+		body, err := json.Marshal(genericPayload(settings, event, text))
 		return body, "application/json", nil, err
 	}
 }

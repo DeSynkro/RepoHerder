@@ -1054,6 +1054,7 @@ func TestNotificationsPage(t *testing.T) {
 	for _, want := range []string{
 		"Notifications are in beta",
 		`id="webhook-url"`,
+		`name="branding"`,
 		`name="events"`,
 		`name="all_repos"`,
 		`name="repos"`,
@@ -1074,12 +1075,13 @@ func TestNotificationsSave(t *testing.T) {
 	_, body := env.get(t, "/notifications")
 	csrf := extractCSRF(t, body)
 	status, body := env.post(t, "/notifications", url.Values{
-		"csrf":    {csrf},
-		"enabled": {"yes"},
-		"url":     {"https://discord.com/api/webhooks/123/abc"},
-		"format":  {"discord"},
-		"events":  {"updated", "error"},
-		"repos":   {repo.ID},
+		"csrf":     {csrf},
+		"enabled":  {"yes"},
+		"url":      {"https://discord.com/api/webhooks/123/abc"},
+		"format":   {"discord"},
+		"events":   {"updated", "error"},
+		"repos":    {repo.ID},
+		"branding": {"yes"},
 	})
 	if status != http.StatusOK {
 		t.Fatalf("POST /notifications = %d, want 200; body:\n%s", status, body)
@@ -1091,6 +1093,9 @@ func TestNotificationsSave(t *testing.T) {
 	if !settings.Enabled || settings.URL != "https://discord.com/api/webhooks/123/abc" || settings.Format != "discord" {
 		t.Fatalf("settings = %+v", settings)
 	}
+	if settings.DisableBranding {
+		t.Fatal("branding was disabled by the save")
+	}
 	if len(settings.Events) != 2 || !stringInTest(settings.Events, "updated") || !stringInTest(settings.Events, "error") {
 		t.Fatalf("events = %v", settings.Events)
 	}
@@ -1101,6 +1106,37 @@ func TestNotificationsSave(t *testing.T) {
 	_, body = env.get(t, "/notifications")
 	if !strings.Contains(body, `value="updated" checked`) || !strings.Contains(body, `value="`+repo.ID+`" checked`) {
 		t.Fatalf("saved selections are not rendered; body:\n%s", body)
+	}
+}
+
+func TestNotificationsShowsBranchForDuplicateRepos(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	first := store.Repo{
+		ID:     "one",
+		URL:    "https://github.com/owner/repo",
+		Owner:  "owner",
+		Name:   "repo",
+		Branch: "main",
+		Root:   env.cfg.Roots[0].Path,
+		Path:   filepath.Join(env.cfg.Roots[0].Path, "owner", "repo"),
+		Status: "ok",
+	}
+	second := first
+	second.ID = "two"
+	second.Branch = "dev"
+	second.Path = filepath.Join(env.cfg.Roots[0].Path, "owner", "repo-dev")
+	if err := env.store.Add(first); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.store.Add(second); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/notifications")
+	if !strings.Contains(body, "(main)") || !strings.Contains(body, "(dev)") {
+		t.Fatalf("duplicate repositories do not show their branches; body:\n%s", body)
 	}
 }
 

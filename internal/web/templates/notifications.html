@@ -42,6 +42,11 @@
       </select>
       <span class="field-note">Auto detects Discord, Slack and ntfy from the URL.</span>
     </div>
+
+    <label class="checkbox-row">
+      <input type="checkbox" name="branding" value="yes" {{if not .NotificationSettings.DisableBranding}}checked{{end}}>
+      <span>Include RepoHerder name and logo</span>
+    </label>
     </div>
   </section>
 
@@ -84,7 +89,7 @@
       {{range .NotificationRepos}}
       <label class="checkbox-row">
         <input type="checkbox" name="repos" value="{{.Repo.ID}}" {{if .Checked}}checked{{end}}>
-        <span>{{.Repo.Owner}}/{{.Repo.Name}}</span>
+        <span>{{.Repo.Owner}}/{{.Repo.Name}}{{if .Branch}} <span class="muted">({{.Branch}})</span>{{end}}</span>
       </label>
       {{end}}
     </div>

@@ -121,6 +121,11 @@ Slack, ntfy or a custom webhook. Choose the webhook URL, the format, the events
 (Updated, Diverged, Repaired, Error) and the repositories. **Send test** posts a
 sample message so you can check the destination immediately.
 
+Discord and Slack messages include the RepoHerder name and logo by default.
+Untick **Include RepoHerder name and logo** to use the webhook's own identity
+instead. Repositories that share the same name show their branch next to the
+name.
+
 The webhook URL is stored in `data/state.json`, which is readable only by the
 container user. It is never logged. Notifications are currently in beta.
 

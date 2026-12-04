@@ -38,6 +38,7 @@ type notificationEventOption struct {
 
 type notificationRepoOption struct {
 	Repo    store.Repo
+	Branch  string
 	Checked bool
 }
 
