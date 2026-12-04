@@ -104,8 +104,10 @@ history is left untouched and marked for manual resolution.
   parallelism 2, 32-byte key, random 16-byte salt.
 - Password hashing and verification are limited to two concurrent operations to
   cap memory use.
-- Sessions are random 32-byte tokens kept in memory and expire after 12 hours.
-  Restarting RepoHerder logs everyone out.
+- Sessions are random 32-byte tokens kept in memory. They expire after 30
+  minutes without activity or 12 hours after login, whichever comes first. The
+  dashboard's 5 second refresh does not count as activity. Restarting
+  RepoHerder logs everyone out.
 - Session cookies are `HttpOnly`, `SameSite=Strict` and optionally `Secure`.
 - Sort and view preferences use separate `HttpOnly`, `SameSite=Lax` cookies and
   contain no sensitive data.
