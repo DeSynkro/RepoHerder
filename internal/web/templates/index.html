@@ -296,7 +296,7 @@
         <span>Include host folder</span>
       </label>
       <label class="checkbox-row" title="Automatic repair keeps a timestamped backup. Repeated divergences keep creating backups, so check your disk space regularly.">
-        <input type="checkbox" name="auto_repair" value="yes" {if .Repo.AutoRepair}checked{end}>
+        <input type="checkbox" name="auto_repair" value="yes" {{if .Repo.AutoRepair}}checked{{end}}>
         <span>Automatically repair divergences</span>
       </label>
       <p class="hint"><strong>Automatic repair keeps a timestamped backup.</strong> Repeated divergences keep creating backups, so check your disk space regularly.</p>
