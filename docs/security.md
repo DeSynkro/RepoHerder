@@ -76,10 +76,11 @@ The branch picker uses the same confirmation before replacing any selected
 folder.
 
 Replacing a folder moves it to a sibling named
-`<destination>.bak.<timestamp>` before cloning. If two replacements happen in
-the same second, a short suffix is added. The backup is kept by default;
-unticking the box deletes it only after the clone succeeds. If the clone fails,
-the old folder is moved back either way. The overlay warns that local changes,
+`<destination>.bak.<timestamp>` before cloning. The timestamp follows the
+browser timezone cookie, falling back to the server timezone. If two
+replacements happen in the same second, a short suffix is added. The backup is
+kept by default; unticking the box deletes it only after the clone succeeds.
+If the clone fails, the old folder is moved back either way. The overlay warns that local changes,
 uploads and untracked files are only kept when the backup is kept.
 
 The web UI never accepts a free-text host path. To add a location, set
@@ -118,9 +119,12 @@ branch fresh.
 - Session cookies are `HttpOnly`, `SameSite=Strict` and optionally `Secure`.
 - Sort and view preferences use separate `HttpOnly`, `SameSite=Lax` cookies and
   contain no sensitive data.
+- The browser timezone is stored in a non-sensitive `SameSite=Lax` cookie so
+  backup folder names match the local clock. It is only used with
+  `time.LoadLocation` and is never trusted for authentication.
 - Absolute timestamps keep a machine-readable `<time datetime>` value and are
-  displayed in a short browser-local 12-hour format. The browser's timezone is
-  not sent to the server.
+  displayed in a short browser-local 12-hour format. The browser timezone is
+  sent only in the preference cookie above, for backup folder names.
 - Login is limited to five failed attempts per client IP per 15 minutes.
 - Changing the password requires the current password, rotates every session,
   and issues a fresh session cookie to the current browser.

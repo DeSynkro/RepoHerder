@@ -847,8 +847,8 @@ func (s *Server) renderReplace(w http.ResponseWriter, r *http.Request, form addF
 }
 
 // replaceBackupPath builds a timestamped sibling name for the old folder.
-func (s *Server) replaceBackupPath(destination string) string {
-	backup := destination + ".bak." + s.now().UTC().Format("20060102-150405")
+func (s *Server) replaceBackupPath(r *http.Request, destination string) string {
+	backup := destination + ".bak." + s.now().In(s.backupLocation(r)).Format("20060102-150405")
 	if _, err := os.Lstat(backup); err == nil {
 		backup += "-" + randomToken()[:8]
 	}
@@ -1046,7 +1046,7 @@ func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
 	for _, candidate := range candidates {
 		repo := s.repoFromForm(candidate.form)
 		if candidate.conflict {
-			backup := s.replaceBackupPath(candidate.form.Destination)
+			backup := s.replaceBackupPath(r, candidate.form.Destination)
 			if err := os.Rename(candidate.form.Destination, backup); err != nil {
 				skipped = append(skipped, candidate.form.Branch+" (could not move the folder aside)")
 				continue
@@ -1159,7 +1159,7 @@ func (s *Server) handleReplaceRepo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	keepBackup := r.FormValue("keep_backup") == "yes"
-	backup := s.replaceBackupPath(form.Destination)
+	backup := s.replaceBackupPath(r, form.Destination)
 	if err := os.Rename(form.Destination, backup); err != nil {
 		redirectWith(w, r, "/", "", "Could not move the existing folder aside: "+err.Error())
 		return
@@ -1275,7 +1275,7 @@ func (s *Server) handleRepairPost(w http.ResponseWriter, r *http.Request) {
 			return fmt.Errorf("checkout is not a folder")
 		}
 
-		backup = s.replaceBackupPath(repo.Path)
+		backup = s.replaceBackupPath(r, repo.Path)
 		if err := os.Rename(repo.Path, backup); err != nil {
 			return fmt.Errorf("move the old checkout aside: %w", err)
 		}

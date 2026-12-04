@@ -232,6 +232,8 @@ instead of silently starting empty.
   paths and other machine metadata.
 - The theme is dark by default. One button toggles between dark and light, and
   the choice is stored in a browser cookie.
+- Backup folder timestamps follow the browser timezone, with the server
+  timezone as the fallback.
 - Action results appear as bottom-left toasts. Sync and pause actions refresh
   the dashboard in place so the page keeps its scroll position.
 - Search by category, owner, name, path or status.

@@ -2,6 +2,19 @@
 // applies sort/search/view changes without reloading the page. Every control
 // still works with JavaScript disabled.
 (() => {
+  // Backup folder names follow the browser's clock. The server falls back to
+  // its own timezone when this cookie is missing.
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) {
+      document.cookie =
+        "repoherder_tz=" + encodeURIComponent(zone) +
+        "; path=/; max-age=31536000; samesite=lax";
+    }
+  } catch (_) {
+    // The server fallback is enough.
+  }
+
   const list = document.getElementById("repo-list");
   const count = document.getElementById("repo-count");
   if (!list || !count) {

@@ -18,6 +18,7 @@ const (
 	csrfCookieName    = "repoherder_csrf"
 	flashCookieName   = "repoherder_flash"
 	themeCookieName   = "repoherder_theme"
+	tzCookieName      = "repoherder_tz"
 	sessionTTL        = 12 * time.Hour
 	sessionIdle       = 30 * time.Minute
 	csrfTTL           = time.Hour
@@ -288,6 +289,24 @@ func parseForm(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	return true
+}
+
+// backupLocation is the browser's timezone, stored by app.js. It falls back
+// to the server timezone when the cookie is missing or not a valid zone.
+func (s *Server) backupLocation(r *http.Request) *time.Location {
+	cookie, err := r.Cookie(tzCookieName)
+	if err != nil {
+		return time.Local
+	}
+	zone, err := url.QueryUnescape(cookie.Value)
+	if err != nil || zone == "" {
+		return time.Local
+	}
+	location, err := time.LoadLocation(zone)
+	if err != nil {
+		return time.Local
+	}
+	return location
 }
 
 func (s *Server) baseData(r *http.Request, title string) pageData {

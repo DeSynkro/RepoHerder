@@ -96,7 +96,7 @@ If a folder already exists at the destination, RepoHerder shows a confirmation
 over the dashboard instead of overwriting it. The backup box is ticked by
 default and keeps the old folder as `<name>.bak.<timestamp>`; untick it to delete the old
 copy after a successful clone. If the clone fails, the old folder is moved back
-either way.
+either way. The timestamp uses your browser's timezone.
 
 If the link points at another host, open **Hosts** in the sidebar and add it
 first. The dashboard error links back to that page.
@@ -239,7 +239,8 @@ generate a Compose override file from a list.
 | `REPOHERDER_SECURE_COOKIES` | `false` | Set `true` when serving over HTTPS |
 
 `REPOHERDER_GIT_TIMEOUT`, `REPOHERDER_MAX_CONCURRENT` and `TZ` are also
-available. See [.env.example](.env.example).
+available. Backup folder timestamps follow the browser; `TZ` covers logs and
+the fallback when JavaScript is disabled. See [.env.example](.env.example).
 
 ## How updates work
 
