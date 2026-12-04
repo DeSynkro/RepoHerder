@@ -83,6 +83,10 @@ kept by default; unticking the box deletes it only after the clone succeeds.
 If the clone fails, the old folder is moved back either way. The overlay warns that local changes,
 uploads and untracked files are only kept when the backup is kept.
 
+Editing a repository's category or layout moves the checkout to a new path
+under the same root. The destination is checked first, the repository is locked
+so a sync cannot run, and the move is reversed if the state update fails.
+
 The web UI never accepts a free-text host path. To add a location, set
 `REPOHERDER_HOST_PATH_1..5` in `.env`; Compose mounts those paths at
 `/external/1..5`. For custom mounts, add the volume to Docker Compose and add

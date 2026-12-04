@@ -108,8 +108,9 @@ immediately;
 **Pause** stops the scheduled checks; **Sync all** checks every active
 repository at once; the **Download** icon saves the last synced commit as a
 ZIP; **Remove** forgets the repository. A **Repair** icon appears when a
-checkout has diverged. The confirmation overlay has an optional checkbox to
-delete the local checkout too.
+checkout has diverged. A **Pencil** icon edits the category, subfolder, flat
+layout and host folder. The delete confirmation overlay has an optional checkbox
+to delete the local checkout too.
 
 ### Supported hosts
 

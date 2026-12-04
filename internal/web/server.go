@@ -115,6 +115,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /repos/{id}/download", s.requireAuth(s.handleDownload))
 	mux.HandleFunc("POST /repos/{id}/sync", s.requireAuth(s.handleSync))
 	mux.HandleFunc("POST /repos/{id}/repair", s.requireAuth(s.handleRepairPost))
+	mux.HandleFunc("POST /repos/{id}/edit", s.requireAuth(s.handleEditRepoPost))
 	mux.HandleFunc("POST /repos/{id}/pause", s.requireAuth(s.handlePause))
 	mux.Handle("GET /static/", http.StripPrefix("/static/", s.static))
 

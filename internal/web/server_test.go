@@ -1435,6 +1435,108 @@ func TestAddButtonOpensBranchPicker(t *testing.T) {
 	}
 }
 
+func TestEditOverlayShowsSettings(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "Tools")
+	env.waitForSync(t)
+
+	status, body := env.get(t, "/?edit="+repo.ID)
+	if status != http.StatusOK {
+		t.Fatalf("GET edit overlay = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "Edit repository") {
+		t.Fatalf("edit heading is missing; body:\n%s", body)
+	}
+	if !strings.Contains(body, `action="/repos/`+repo.ID+`/edit"`) {
+		t.Fatalf("edit form is missing; body:\n%s", body)
+	}
+	if !strings.Contains(body, `value="Tools"`) {
+		t.Fatalf("category is not prefilled; body:\n%s", body)
+	}
+	if !strings.Contains(body, "/?edit="+repo.ID) {
+		t.Fatalf("edit row action is missing; body:\n%s", body)
+	}
+}
+
+func TestEditMovesCheckout(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo.Path, "keep.txt"), []byte("keep"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	before := env.syncer.count()
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/"+repo.ID+"/edit", url.Values{
+		"csrf":     {csrf},
+		"category": {"Tools"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST edit = %d, want 200; body:\n%s", status, body)
+	}
+
+	want := filepath.Join(env.cfg.Roots[0].Path, "Tools", "owner", "repo")
+	got, _ := env.store.Repo(repo.ID)
+	if got.Category != "Tools" {
+		t.Fatalf("category = %q, want Tools", got.Category)
+	}
+	if got.Path != want {
+		t.Fatalf("path = %q, want %q", got.Path, want)
+	}
+	if _, err := os.Stat(repo.Path); !os.IsNotExist(err) {
+		t.Fatalf("old checkout still exists: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(want, "keep.txt")); err != nil {
+		t.Fatalf("checkout was not moved: %v", err)
+	}
+	if env.syncer.count() != before {
+		t.Fatal("editing the layout triggered a sync")
+	}
+}
+
+func TestEditRefusesExistingDestination(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(env.cfg.Roots[0].Path, "Tools", "owner", "repo")
+	if err := os.MkdirAll(target, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/"+repo.ID+"/edit", url.Values{
+		"csrf":     {csrf},
+		"category": {"Tools"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST edit = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "destination already exists") {
+		t.Fatalf("refusal is missing; body:\n%s", body)
+	}
+	got, _ := env.store.Repo(repo.ID)
+	if got.Path != repo.Path || got.Category != "" {
+		t.Fatalf("repository changed after a refused move: %+v", got)
+	}
+	if _, err := os.Stat(repo.Path); err != nil {
+		t.Fatalf("old checkout was moved: %v", err)
+	}
+}
+
 func TestRepairShowsConfirmation(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)

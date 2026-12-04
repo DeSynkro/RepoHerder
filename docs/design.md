@@ -184,6 +184,7 @@ instead of silently starting empty.
 | Folder already exists at the destination | Show a replace overlay. Never overwrite without it. |
 | Local changes | Fetch only; mark `dirty`. |
 | Local commits or force-push | Fast-forward fails; mark `diverged`. Repair keeps a backup and re-clones. |
+| Category or layout edit | Lock the repository, check the destination, move the checkout, update state, roll back on failure. |
 | Branch missing | Mark `error` with the branch name. |
 | Remote deleted or unreachable | Keep the last good copy; mark `unreachable` or `error`. |
 | Disk full or permission denied | Mark `error`; keep the existing copy. |
@@ -246,7 +247,8 @@ instead of silently starting empty.
 - Add form: URL, optional branch, optional category, optional host folder,
   optional flat layout, storage root or custom directory.
 - Actions: download the last synced commit as a ZIP, sync now, sync all active
-  repositories, pause/resume, remove from RepoHerder.
+  repositories, pause/resume, edit the category or layout, repair a diverged
+  checkout, remove from RepoHerder.
 - Each repository row shows the last check (relative), last commit SHA and
   commit timestamp, the last synced timestamp, and its local path. Absolute
   timestamps are rendered as `<time>` values and converted to the browser's

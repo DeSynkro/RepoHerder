@@ -69,6 +69,7 @@ type pageData struct {
 	DeleteOpen        bool
 	ReplaceOpen       bool
 	RepairOpen        bool
+	EditOpen          bool
 	BranchesOpen      bool
 	BranchRepo        string
 	Branches          []branchOption

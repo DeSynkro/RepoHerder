@@ -249,6 +249,14 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		}
 		data.Repo = repo
 		data.RepairOpen = true
+	} else if id := strings.TrimSpace(r.URL.Query().Get("edit")); id != "" {
+		repo, ok := s.store.Repo(id)
+		if !ok {
+			redirectWith(w, r, "/", "", "That repository is no longer tracked.")
+			return
+		}
+		data.Repo = repo
+		data.EditOpen = true
 	}
 	s.render(w, "index.html", http.StatusOK, data)
 }
@@ -1242,6 +1250,96 @@ func (s *Server) handleSyncAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirectWith(w, r, "/#repositories", fmt.Sprintf("Sync started for %d repositories.", count), "")
+}
+
+func (s *Server) handleEditRepoPost(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	id := r.PathValue("id")
+	category := canonicalCategory(r.FormValue("category"), categoryNames(s.store.Repos()))
+	subdir := strings.TrimSpace(r.FormValue("subdir"))
+	flat := r.FormValue("flat") == "yes"
+	includeHost := r.FormValue("include_host") == "yes"
+
+	var targetPath string
+	var moved bool
+	err := s.sync.WithRepoLock(id, func() error {
+		repo, ok := s.store.Repo(id)
+		if !ok {
+			return fmt.Errorf("repository is no longer tracked")
+		}
+
+		base, err := storage.SafeSubdir(repo.Root, subdir)
+		if err != nil {
+			return fmt.Errorf("that subfolder is not allowed")
+		}
+		target, err := storage.SafeJoinLayout(base, category, repo.Host, repo.Owner, repo.FolderName(), flat, includeHost)
+		if err != nil {
+			return err
+		}
+
+		if target != repo.Path {
+			if _, err := os.Lstat(target); err == nil {
+				return fmt.Errorf("destination already exists: %s", target)
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			for _, other := range s.store.Repos() {
+				if other.ID != id && other.Path == target {
+					return fmt.Errorf("another repository already uses %s", target)
+				}
+			}
+
+			info, err := os.Lstat(repo.Path)
+			if err != nil {
+				return fmt.Errorf("current checkout is missing: %w", err)
+			}
+			if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+				return fmt.Errorf("current checkout is not a folder")
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+				return err
+			}
+			if err := os.Rename(repo.Path, target); err != nil {
+				return fmt.Errorf("move checkout: %w", err)
+			}
+			targetPath = target
+			moved = true
+		}
+
+		if _, _, err := s.store.Update(id, func(current *store.Repo) {
+			current.Category = category
+			current.Subdir = subdir
+			current.Flat = flat
+			current.IncludeHost = includeHost
+			current.Path = target
+		}); err != nil {
+			if moved {
+				_ = os.Rename(target, repo.Path)
+			}
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		redirectWith(w, r, "/#repo-"+id, "", "Could not update repository: "+err.Error())
+		return
+	}
+
+	message := "Repository settings updated."
+	if moved {
+		message = fmt.Sprintf("Moved repository to %s.", targetPath)
+	}
+	redirectWith(w, r, "/#repo-"+id, message, "")
 }
 
 func (s *Server) handleRepairPost(w http.ResponseWriter, r *http.Request) {

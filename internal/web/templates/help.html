@@ -32,6 +32,7 @@
     <p>Tick <strong>Include host folder</strong> when the same owner and repository name exists on more than one host. The result is <code>github.com/owner/repo</code> or, with a category, <code>Tools/gitlab.com/group/repo</code>.</p>
     <p>Tick <strong>Use repository name only</strong> to skip the owner folder. The result is <code>Tools/repo</code> or <code>repo</code>. Two different owners cannot both use the same flat name in one category.</p>
     <p class="muted">GitLab nested groups become folders: <code>repos/group/subgroup/repo</code>.</p>
+    <p>Use the <strong>pencil</strong> icon on a repository to change its category, subfolder, flat layout or host folder. The checkout moves to the new path and keeps its files and history.</p>
   </section>
 
   <section class="panel help-section">
@@ -63,6 +64,7 @@
       <li><strong>Sync now</strong> checks that repository immediately. <strong>Sync all</strong> checks every active repository and skips paused ones.</li>
       <li><strong>Pause</strong> stops scheduled checks. Sync now still works.</li>
       <li><strong>Repair</strong> appears only when a checkout has diverged. It keeps a timestamped backup and clones the branch fresh.</li>
+      <li><strong>Edit</strong> changes the category, subfolder, flat layout or host folder. The checkout is moved to the new path.</li>
       <li><strong>Remove</strong> forgets the repository. You can also tick the box to delete its local checkout.</li>
     </ul>
   </section>

@@ -262,6 +262,43 @@
 </div>
 {{end}}
 
+{{if .EditOpen}}
+<div class="modal-backdrop"></div>
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+  <div class="modal-card">
+    <p class="page-kicker">Edit repository</p>
+    <h2 id="edit-title">{{.Repo.Owner}}/{{.Repo.Name}}</h2>
+    <p class="path-line"><code class="path">{{.Repo.Path}}</code></p>
+
+    <form method="post" action="/repos/{{.Repo.ID}}/edit" class="stack-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="field">
+        <label for="edit-category">Category <span class="optional">optional</span></label>
+        <input id="edit-category" name="category" type="text" list="category-list" value="{{.Repo.Category}}" placeholder="Uncategorized" maxlength="64">
+      </div>
+      <div class="field">
+        <label for="edit-subdir">Subfolder <span class="optional">optional</span></label>
+        <input id="edit-subdir" name="subdir" type="text" value="{{.Repo.Subdir}}" placeholder="None" maxlength="255">
+        <span class="field-note">Relative to the current storage root.</span>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" name="flat" value="yes" {{if .Repo.Flat}}checked{{end}}>
+        <span>Use repository name only (skip the owner folder)</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="include_host" value="yes" {{if .Repo.IncludeHost}}checked{{end}}>
+        <span>Include host folder</span>
+      </label>
+      <p class="hint">The checkout moves to the new location. Local changes and Git history are kept. The storage root and branch stay the same.</p>
+      <div class="modal-actions">
+        <button class="button button-primary" type="submit">Save changes</button>
+        <a class="button button-quiet" href="/">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
+
 {{if .RepairOpen}}
 <div class="modal-backdrop"></div>
 <div class="modal" role="dialog" aria-modal="true" aria-labelledby="repair-title">

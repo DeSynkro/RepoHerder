@@ -34,6 +34,7 @@
         </button>
       </form>
       <a class="icon-button repo-download" href="/repos/{{.ID}}/download" title="Download ZIP" aria-label="Download ZIP">{{template "icon-download"}}</a>
+      <a class="icon-button" href="/?edit={{.ID}}&sort={{$.Sort}}&view={{$.View}}{{if $.Query}}&q={{urlquery $.Query}}{{end}}" title="Edit repository" aria-label="Edit repository">{{template "icon-edit"}}</a>
       <a class="icon-button icon-danger" href="/?delete={{.ID}}&sort={{$.Sort}}&view={{$.View}}{{if $.Query}}&q={{urlquery $.Query}}{{end}}" title="Remove" aria-label="Remove">{{template "icon-trash"}}</a>
     </div>
 
