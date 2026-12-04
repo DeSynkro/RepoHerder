@@ -1537,6 +1537,30 @@ func TestEditRefusesExistingDestination(t *testing.T) {
 	}
 }
 
+func TestRepositoryActionsReserveRepairSlot(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, `class="icon-slot"`) {
+		t.Fatal("non-diverged row does not reserve the repair slot")
+	}
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.Status = "diverged"
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, body = env.get(t, "/")
+	if !strings.Contains(body, `title="Repair diverged checkout"`) {
+		t.Fatal("diverged row does not show the repair action")
+	}
+	if strings.Contains(body, `class="icon-slot"`) {
+		t.Fatal("diverged row still renders the placeholder")
+	}
+}
+
 func TestRepairShowsConfirmation(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)

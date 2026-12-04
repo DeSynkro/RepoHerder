@@ -26,6 +26,8 @@
       </form>
       {{if eq .Status "diverged"}}
       <a class="icon-button icon-warning" href="/?repair={{.ID}}&sort={{$.Sort}}&view={{$.View}}{{if $.Query}}&q={{urlquery $.Query}}{{end}}" title="Repair diverged checkout" aria-label="Repair diverged checkout">{{template "icon-repair"}}</a>
+      {{else}}
+      <span class="icon-slot" aria-hidden="true"></span>
       {{end}}
       <form method="post" action="/repos/{{.ID}}/pause">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">

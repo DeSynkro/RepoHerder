@@ -670,6 +670,13 @@ svg {
   color: var(--warning);
 }
 
+.icon-slot {
+  display: inline-block;
+  flex: 0 0 auto;
+  height: 32px;
+  width: 32px;
+}
+
 .icon-button svg {
   height: 16px;
   width: 16px;
@@ -1344,7 +1351,8 @@ svg {
   display: none;
 }
 
-.repo-list-compact .repo-actions .icon-button {
+.repo-list-compact .repo-actions .icon-button,
+.repo-list-compact .repo-actions .icon-slot {
   height: 28px;
   width: 28px;
 }
