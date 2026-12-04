@@ -29,6 +29,18 @@ const (
 
 type sessionContextKey struct{}
 
+type notificationEventOption struct {
+	Value   string
+	Label   string
+	Note    string
+	Checked bool
+}
+
+type notificationRepoOption struct {
+	Repo    store.Repo
+	Checked bool
+}
+
 type branchOption struct {
 	Name    string
 	Default bool
@@ -66,28 +78,32 @@ type pageData struct {
 	Version           string
 
 	// Confirmation overlays.
-	DeleteOpen        bool
-	ReplaceOpen       bool
-	RepairOpen        bool
-	EditOpen          bool
-	BranchesOpen      bool
-	BranchRepo        string
-	Branches          []branchOption
-	BranchConflicts   []string
-	BranchKeep        bool
-	ReplacePath       string
-	ReplaceBackupName string
-	FormKeepBackup    bool
-	FormURL           string
-	FormBranch        string
-	FormFolder        string
-	FormCategory      string
-	FormRoot          string
-	FormSubdir        string
-	FormFlat          bool
-	FormIncludeHost   bool
-	FormAutoRepair    bool
-	FormCustom        bool
+	DeleteOpen      bool
+	ReplaceOpen     bool
+	RepairOpen      bool
+	EditOpen        bool
+	BranchesOpen    bool
+	BranchRepo      string
+	Branches        []branchOption
+	BranchConflicts []string
+	BranchKeep      bool
+
+	NotificationSettings store.NotificationSettings
+	NotificationEvents   []notificationEventOption
+	NotificationRepos    []notificationRepoOption
+	ReplacePath          string
+	ReplaceBackupName    string
+	FormKeepBackup       bool
+	FormURL              string
+	FormBranch           string
+	FormFolder           string
+	FormCategory         string
+	FormRoot             string
+	FormSubdir           string
+	FormFlat             bool
+	FormIncludeHost      bool
+	FormAutoRepair       bool
+	FormCustom           bool
 }
 
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {

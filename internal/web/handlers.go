@@ -19,6 +19,7 @@ import (
 	"github.com/desynkro/repoherder/internal/config"
 	"github.com/desynkro/repoherder/internal/gitops"
 	"github.com/desynkro/repoherder/internal/giturl"
+	"github.com/desynkro/repoherder/internal/notify"
 	"github.com/desynkro/repoherder/internal/storage"
 	"github.com/desynkro/repoherder/internal/store"
 )
@@ -384,6 +385,189 @@ func (s *Server) handleHelp(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) allowedHosts() []string {
 	return giturl.UniqueHosts(s.cfg.AllowedHosts, s.store.CustomHosts())
+}
+
+type notificationEventDef struct {
+	value string
+	label string
+	note  string
+}
+
+var notificationEventDefs = []notificationEventDef{
+	{notify.EventUpdated, "Updated", "A new commit was fast-forwarded."},
+	{notify.EventDiverged, "Diverged", "The checkout no longer matches the remote."},
+	{notify.EventRepaired, "Repaired", "A diverged checkout was repaired."},
+	{notify.EventError, "Error", "A check failed, including unreachable remotes."},
+}
+
+func validNotificationFormat(value string) bool {
+	switch value {
+	case notify.FormatAuto, notify.FormatDiscord, notify.FormatSlack, notify.FormatNtfy, notify.FormatGeneric:
+		return true
+	default:
+		return false
+	}
+}
+
+func validNotificationEvent(value string) bool {
+	for _, def := range notificationEventDefs {
+		if def.value == value {
+			return true
+		}
+	}
+	return false
+}
+
+func stringIn(values []string, wanted string) bool {
+	for _, value := range values {
+		if value == wanted {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Server) notificationEventOptions(settings store.NotificationSettings) []notificationEventOption {
+	options := make([]notificationEventOption, 0, len(notificationEventDefs))
+	for _, def := range notificationEventDefs {
+		options = append(options, notificationEventOption{
+			Value:   def.value,
+			Label:   def.label,
+			Note:    def.note,
+			Checked: stringIn(settings.Events, def.value),
+		})
+	}
+	return options
+}
+
+func (s *Server) notificationRepoOptions(settings store.NotificationSettings) []notificationRepoOption {
+	repos := s.store.Repos()
+	sortRepos(repos, sortOwner)
+	options := make([]notificationRepoOption, 0, len(repos))
+	for _, repo := range repos {
+		options = append(options, notificationRepoOption{
+			Repo:    repo,
+			Checked: stringIn(settings.Repositories, repo.ID),
+		})
+	}
+	return options
+}
+
+func (s *Server) handleNotificationsGet(w http.ResponseWriter, r *http.Request) {
+	found, ok := sessionFromContext(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	settings := s.store.Notifications()
+	data := s.baseData(r, "Notifications")
+	data.LoggedIn = true
+	data.CSRF = found.CSRF
+	data.NotificationSettings = settings
+	data.NotificationEvents = s.notificationEventOptions(settings)
+	data.NotificationRepos = s.notificationRepoOptions(settings)
+	s.render(w, "notifications.html", http.StatusOK, data)
+}
+
+func (s *Server) parseNotificationSettings(r *http.Request) (store.NotificationSettings, string) {
+	settings := store.NotificationSettings{
+		Enabled:  r.FormValue("enabled") == "yes",
+		URL:      strings.TrimSpace(r.FormValue("url")),
+		Format:   strings.TrimSpace(r.FormValue("format")),
+		AllRepos: r.FormValue("all_repos") == "yes",
+	}
+	if settings.Format == "" {
+		settings.Format = notify.FormatAuto
+	}
+	if !validNotificationFormat(settings.Format) {
+		return settings, "Choose a valid webhook format."
+	}
+	if settings.URL != "" {
+		if err := notify.ValidateURL(settings.URL); err != nil {
+			return settings, err.Error()
+		}
+	} else if settings.Enabled {
+		return settings, "Enter a webhook URL before enabling notifications."
+	}
+
+	for _, value := range r.Form["events"] {
+		if validNotificationEvent(value) && !stringIn(settings.Events, value) {
+			settings.Events = append(settings.Events, value)
+		}
+	}
+	if settings.Enabled && len(settings.Events) == 0 {
+		return settings, "Choose at least one event."
+	}
+
+	if !settings.AllRepos {
+		valid := make(map[string]bool, len(s.store.Repos()))
+		for _, repo := range s.store.Repos() {
+			valid[repo.ID] = true
+		}
+		for _, id := range r.Form["repos"] {
+			if valid[id] && !stringIn(settings.Repositories, id) {
+				settings.Repositories = append(settings.Repositories, id)
+			}
+		}
+		if settings.Enabled && len(settings.Repositories) == 0 {
+			return settings, "Choose at least one repository, or tick All repositories."
+		}
+	}
+	return settings, ""
+}
+
+func (s *Server) handleNotificationsSave(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+	settings, problem := s.parseNotificationSettings(r)
+	if problem != "" {
+		redirectWith(w, r, "/notifications", "", problem)
+		return
+	}
+	if err := s.store.SetNotifications(settings); err != nil {
+		redirectWith(w, r, "/notifications", "", "Could not save notifications: "+err.Error())
+		return
+	}
+	redirectWith(w, r, "/notifications", "Notification settings saved.", "")
+}
+
+func (s *Server) handleNotificationsTest(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+	settings, problem := s.parseNotificationSettings(r)
+	if problem != "" {
+		redirectWith(w, r, "/notifications", "", problem)
+		return
+	}
+	if settings.URL == "" {
+		redirectWith(w, r, "/notifications", "", "Enter a webhook URL first.")
+		return
+	}
+	if s.notifier == nil {
+		redirectWith(w, r, "/notifications", "", "Notifications are not configured on this server.")
+		return
+	}
+	if err := s.notifier.SendTest(r.Context(), settings); err != nil {
+		redirectWith(w, r, "/notifications", "", "Test notification failed: "+err.Error())
+		return
+	}
+	redirectWith(w, r, "/notifications", "Test notification sent.", "")
 }
 
 func (s *Server) handleHostsGet(w http.ResponseWriter, r *http.Request) {

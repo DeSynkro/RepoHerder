@@ -43,6 +43,11 @@ type BranchLister interface {
 	ListBranches(ctx context.Context, url string) (gitops.BranchList, error)
 }
 
+// NotificationSender delivers a test notification to the configured webhook.
+type NotificationSender interface {
+	SendTest(ctx context.Context, settings store.NotificationSettings) error
+}
+
 // Server owns the HTTP routes, templates and login state.
 type Server struct {
 	cfg         config.Config
@@ -50,6 +55,7 @@ type Server struct {
 	sync        Syncer
 	archive     Archiver
 	branches    BranchLister
+	notifier    NotificationSender
 	logger      *slog.Logger
 	pages       map[string]*template.Template
 	static      http.Handler
@@ -61,7 +67,7 @@ type Server struct {
 
 // New creates the web server. Templates are compiled at startup so a broken
 // template fails the process instead of one request.
-func New(cfg config.Config, st *store.Store, syncer Syncer, archiver Archiver, branches BranchLister, logger *slog.Logger) *Server {
+func New(cfg config.Config, st *store.Store, syncer Syncer, archiver Archiver, branches BranchLister, notifier NotificationSender, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -75,6 +81,7 @@ func New(cfg config.Config, st *store.Store, syncer Syncer, archiver Archiver, b
 		sync:        syncer,
 		archive:     archiver,
 		branches:    branches,
+		notifier:    notifier,
 		logger:      logger,
 		pages:       parseTemplates(),
 		static:      http.FileServer(http.FS(staticFS)),
@@ -97,6 +104,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /logout", s.requireAuth(s.handleLogout))
 	mux.HandleFunc("POST /theme", s.handleTheme)
 	mux.HandleFunc("GET /help", s.requireAuth(s.handleHelp))
+	mux.HandleFunc("GET /notifications", s.requireAuth(s.handleNotificationsGet))
+	mux.HandleFunc("POST /notifications", s.requireAuth(s.handleNotificationsSave))
+	mux.HandleFunc("POST /notifications/test", s.requireAuth(s.handleNotificationsTest))
 	mux.HandleFunc("GET /hosts", s.requireAuth(s.handleHostsGet))
 	mux.HandleFunc("POST /hosts", s.requireAuth(s.handleHostsAdd))
 	mux.HandleFunc("POST /hosts/remove", s.requireAuth(s.handleHostRemove))
@@ -159,7 +169,7 @@ func parseTemplates() map[string]*template.Template {
 	}
 
 	pages := make(map[string]*template.Template)
-	for _, page := range []string{"index.html", "login.html", "setup.html", "help.html", "hosts.html", "password.html"} {
+	for _, page := range []string{"index.html", "login.html", "setup.html", "help.html", "hosts.html", "notifications.html", "password.html"} {
 		tmpl := template.New("layout").Funcs(functions)
 		tmpl = template.Must(tmpl.ParseFS(
 			assets,

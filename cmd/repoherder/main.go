@@ -64,7 +64,7 @@ func run() error {
 		return fmt.Errorf("recover stale sync state: %w", err)
 	}
 
-	server := web.New(cfg, st, worker, runner, runner, logger)
+	server := web.New(cfg, st, worker, runner, runner, sender, logger)
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           server.Handler(),

@@ -204,7 +204,10 @@ should clone. Public repositories do not need a token.
 
 - Single admin account; no multi-user roles, 2FA or audit log.
 - DNS is checked when a repository is added, not on every sync.
-- No webhook support; checks are interval-based.
+- Notifications are outbound only. There are no inbound webhook triggers.
+- The webhook URL is stored in `state.json`, is never logged, and only receives
+  events selected by the admin. Requests have a timeout, no redirects and
+  bounded retries.
 - In-memory sessions are lost on restart.
 - Removing a repository keeps its files unless the operator ticks the explicit
   delete-checkout box. That deletion re-derives the path from the configured

@@ -146,6 +146,9 @@ operator deliberately mounted.
 `folder` is optional and defaults to the repository name. A second branch of
 the same repository uses a folder such as `repo-dev`.
 
+The optional `notifications` block stores the webhook URL, format, event
+filters and repository selection. The URL is sensitive and is never logged.
+
 `replace_backup` is present only while a replacement clone is running. It
 records the folder moved aside so a failed clone can be rolled back.
 `replace_keep` keeps that backup after a successful clone.
@@ -298,4 +301,4 @@ instead of silently starting empty.
 - Optional all-branch mirror mode.
 - Per-repository polling interval.
 - Import existing clones by scanning a root.
-- Optional webhook-triggered checks.
+- Inbound webhook-triggered checks.

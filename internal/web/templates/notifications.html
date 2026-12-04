@@ -1,0 +1,102 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <p class="page-kicker">Settings</p>
+    <h1>Notifications</h1>
+    <p class="page-sub">Send repository events to Discord, Slack, ntfy or a custom webhook.</p>
+  </div>
+</div>
+
+<div class="beta-note"><strong>Notifications are in beta.</strong> The webhook format, filters and delivery options are still being improved, and more features are coming.</div>
+
+<form method="post" action="/notifications" class="notification-form">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Webhook</h2>
+        <p>One destination for all selected repositories.</p>
+      </div>
+    </div>
+
+    <div class="notification-body">
+    <label class="checkbox-row">
+      <input type="checkbox" name="enabled" value="yes" {{if .NotificationSettings.Enabled}}checked{{end}}>
+      <span>Enable notifications</span>
+    </label>
+
+    <div class="field">
+      <label for="webhook-url">Webhook URL</label>
+      <input id="webhook-url" name="url" type="url" value="{{.NotificationSettings.URL}}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off">
+      <span class="field-note">Paste the full webhook URL. It is stored in <code>state.json</code> and never logged.</span>
+    </div>
+
+    <div class="field">
+      <label for="webhook-format">Format</label>
+      <select id="webhook-format" name="format">
+        <option value="auto" {{if or (eq .NotificationSettings.Format "") (eq .NotificationSettings.Format "auto")}}selected{{end}}>Auto detect</option>
+        <option value="discord" {{if eq .NotificationSettings.Format "discord"}}selected{{end}}>Discord</option>
+        <option value="slack" {{if eq .NotificationSettings.Format "slack"}}selected{{end}}>Slack</option>
+        <option value="ntfy" {{if eq .NotificationSettings.Format "ntfy"}}selected{{end}}>ntfy</option>
+        <option value="generic" {{if eq .NotificationSettings.Format "generic"}}selected{{end}}>Generic JSON</option>
+      </select>
+      <span class="field-note">Auto detects Discord, Slack and ntfy from the URL.</span>
+    </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Events</h2>
+        <p>Only state changes are posted, never every check.</p>
+      </div>
+    </div>
+    <div class="notification-body">
+    <div class="notification-events">
+      {{range .NotificationEvents}}
+      <label class="checkbox-row">
+        <input type="checkbox" name="events" value="{{.Value}}" {{if .Checked}}checked{{end}}>
+        <span><strong>{{.Label}}</strong>: <span class="muted">{{.Note}}</span></span>
+      </label>
+      {{end}}
+    </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Repositories</h2>
+        <p>Select which repositories can post.</p>
+      </div>
+    </div>
+
+    <div class="notification-body">
+    <label class="checkbox-row">
+      <input type="checkbox" name="all_repos" value="yes" {{if .NotificationSettings.AllRepos}}checked{{end}}>
+      <span>All repositories <span class="muted">(includes future repositories)</span></span>
+    </label>
+    <p class="hint">Individual selections are ignored while All repositories is ticked.</p>
+
+    {{if .NotificationRepos}}
+    <div class="notification-repos">
+      {{range .NotificationRepos}}
+      <label class="checkbox-row">
+        <input type="checkbox" name="repos" value="{{.Repo.ID}}" {{if .Checked}}checked{{end}}>
+        <span>{{.Repo.Owner}}/{{.Repo.Name}}</span>
+      </label>
+      {{end}}
+    </div>
+    {{else}}
+    <p class="muted">No repositories are tracked yet.</p>
+    {{end}}
+    </div>
+  </section>
+
+  <div class="notification-actions">
+    <button class="button button-primary" type="submit">Save</button>
+    <button class="button button-quiet" type="submit" formaction="/notifications/test">Send test</button>
+  </div>
+</form>
+{{end}}

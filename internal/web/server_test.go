@@ -54,6 +54,21 @@ func (f *fakeSyncer) count() int {
 	return len(f.calls)
 }
 
+type fakeNotifierSender struct {
+	mu       sync.Mutex
+	calls    int
+	settings store.NotificationSettings
+	err      error
+}
+
+func (f *fakeNotifierSender) SendTest(_ context.Context, settings store.NotificationSettings) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	f.settings = settings
+	return f.err
+}
+
 type fakeBranches struct {
 	list gitops.BranchList
 	err  error
@@ -98,6 +113,7 @@ type testEnv struct {
 	syncer   *fakeSyncer
 	archive  *fakeArchiver
 	branches *fakeBranches
+	notifier *fakeNotifierSender
 	cfg      config.Config
 	handler  http.Handler
 }
@@ -127,8 +143,9 @@ func newTestEnv(t *testing.T) *testEnv {
 	syncer := &fakeSyncer{called: make(chan string, 10)}
 	archiver := &fakeArchiver{data: []byte("zipdata")}
 	branches := &fakeBranches{list: gitops.BranchList{Default: "main", Names: []string{"dev", "main"}}}
+	notifier := &fakeNotifierSender{}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := web.New(cfg, st, syncer, archiver, branches, logger).Handler()
+	handler := web.New(cfg, st, syncer, archiver, branches, notifier, logger).Handler()
 
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
@@ -146,6 +163,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		syncer:   syncer,
 		archive:  archiver,
 		branches: branches,
+		notifier: notifier,
 		cfg:      cfg,
 		handler:  handler,
 	}
@@ -1021,6 +1039,128 @@ func TestAddRepoHostFolderAllowsSameNameAcrossHosts(t *testing.T) {
 			t.Fatalf("unexpected path %q", repo.Path)
 		}
 	}
+}
+
+func TestNotificationsPage(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	env.addRepo(t, "")
+	env.waitForSync(t)
+
+	status, body := env.get(t, "/notifications")
+	if status != http.StatusOK {
+		t.Fatalf("GET /notifications = %d, want 200", status)
+	}
+	for _, want := range []string{
+		"Notifications are in beta",
+		`id="webhook-url"`,
+		`name="events"`,
+		`name="all_repos"`,
+		`name="repos"`,
+		`href="/notifications"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("notifications page is missing %q; body:\n%s", want, body)
+		}
+	}
+}
+
+func TestNotificationsSave(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	_, body := env.get(t, "/notifications")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/notifications", url.Values{
+		"csrf":    {csrf},
+		"enabled": {"yes"},
+		"url":     {"https://discord.com/api/webhooks/123/abc"},
+		"format":  {"discord"},
+		"events":  {"updated", "error"},
+		"repos":   {repo.ID},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /notifications = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "Notification settings saved.") {
+		t.Fatalf("save notice is missing; body:\n%s", body)
+	}
+	settings := env.store.Notifications()
+	if !settings.Enabled || settings.URL != "https://discord.com/api/webhooks/123/abc" || settings.Format != "discord" {
+		t.Fatalf("settings = %+v", settings)
+	}
+	if len(settings.Events) != 2 || !stringInTest(settings.Events, "updated") || !stringInTest(settings.Events, "error") {
+		t.Fatalf("events = %v", settings.Events)
+	}
+	if settings.AllRepos || len(settings.Repositories) != 1 || settings.Repositories[0] != repo.ID {
+		t.Fatalf("repositories = %+v", settings)
+	}
+
+	_, body = env.get(t, "/notifications")
+	if !strings.Contains(body, `value="updated" checked`) || !strings.Contains(body, `value="`+repo.ID+`" checked`) {
+		t.Fatalf("saved selections are not rendered; body:\n%s", body)
+	}
+}
+
+func TestNotificationsRejectsInvalidURL(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/notifications")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/notifications", url.Values{
+		"csrf":      {csrf},
+		"enabled":   {"yes"},
+		"url":       {"ftp://example.com/hook"},
+		"format":    {"auto"},
+		"events":    {"updated"},
+		"all_repos": {"yes"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /notifications = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "http or https") {
+		t.Fatalf("URL warning is missing; body:\n%s", body)
+	}
+	if env.store.Notifications().URL != "" {
+		t.Fatal("invalid URL was saved")
+	}
+}
+
+func TestNotificationsSendTest(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/notifications")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/notifications/test", url.Values{
+		"csrf":   {csrf},
+		"url":    {"https://example.com/hook"},
+		"format": {"generic"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST test = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "Test notification sent.") {
+		t.Fatalf("test notice is missing; body:\n%s", body)
+	}
+	if env.notifier.calls != 1 || env.notifier.settings.URL != "https://example.com/hook" {
+		t.Fatalf("notifier calls = %d settings = %+v", env.notifier.calls, env.notifier.settings)
+	}
+	if env.store.Notifications().URL != "" {
+		t.Fatal("the test saved the settings")
+	}
+}
+
+func stringInTest(values []string, wanted string) bool {
+	for _, value := range values {
+		if value == wanted {
+			return true
+		}
+	}
+	return false
 }
 
 func TestHostsRequiresAuth(t *testing.T) {

@@ -51,7 +51,7 @@ one page.
   confirmation and a backup of the old checkout.
 - Import existing clones by scanning a root.
 - Webhook-triggered checks for faster updates.
-- Notifications through ntfy, Apprise or a webhook.
+- More notification providers and per-repository webhooks.
 - A read-only API for status and manual sync.
 - Prometheus metrics.
 - Multi-user accounts and roles.

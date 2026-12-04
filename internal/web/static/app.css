@@ -2329,3 +2329,53 @@ body.modal-open {
 :root[data-theme="dark"] .button-danger:hover {
   color: #0b111b;
 }
+
+
+/* Notifications */
+
+.beta-note {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-md);
+  color: var(--ink-2);
+  margin-bottom: 16px;
+  padding: 12px 16px;
+}
+
+.beta-note strong {
+  color: var(--warning);
+}
+
+.notification-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.notification-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 20px 20px;
+}
+
+.notification-events {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notification-repos {
+  display: grid;
+  gap: 8px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.notification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

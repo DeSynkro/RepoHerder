@@ -114,6 +114,16 @@ backup and clones the branch fresh. A shield icon in the row shows when it is
 on. The delete confirmation overlay has an
 optional checkbox to delete the local checkout too.
 
+## Notifications
+
+Open **Notifications** in the sidebar to send repository events to Discord,
+Slack, ntfy or a custom webhook. Choose the webhook URL, the format, the events
+(Updated, Diverged, Repaired, Error) and the repositories. **Send test** posts a
+sample message so you can check the destination immediately.
+
+The webhook URL is stored in `data/state.json`, which is readable only by the
+container user. It is never logged. Notifications are currently in beta.
+
 ### Supported hosts
 
 GitHub, GitLab and Codeberg are supported. GitLab nested groups become
