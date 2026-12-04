@@ -100,7 +100,8 @@ The environment is minimal:
 - Every command has a timeout.
 
 A dirty working tree is fetched but never merged. A diverged or force-pushed
-history is left untouched and marked for manual resolution.
+history is marked for repair; repair keeps a timestamped backup and clones the
+branch fresh.
 
 ## Authentication
 
@@ -203,7 +204,8 @@ should clone. Public repositories do not need a token.
 - ZIP downloads require a login, re-derive the checkout path the same way, and
   stream `git archive HEAD`. They contain tracked files at the last synced
   commit, not `.git`, untracked files or uncommitted changes.
-- No automated repair for diverged or force-pushed histories.
+- Repair always uses a fresh clone with a backup. It never resets a diverged
+  checkout in place.
 - No upload, file browser or code execution features, by design.
 
 ## Reporting a problem

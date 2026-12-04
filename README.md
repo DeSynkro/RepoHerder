@@ -107,8 +107,9 @@ Timestamps are displayed in your browser's local timezone. **Sync now** checks
 immediately;
 **Pause** stops the scheduled checks; **Sync all** checks every active
 repository at once; the **Download** icon saves the last synced commit as a
-ZIP; **Remove** forgets the repository. The confirmation overlay has an optional
-checkbox to delete the local checkout too.
+ZIP; **Remove** forgets the repository. A **Repair** icon appears when a
+checkout has diverged. The confirmation overlay has an optional checkbox to
+delete the local checkout too.
 
 ### Supported hosts
 
@@ -250,7 +251,9 @@ does nothing else. If it has changed, it fetches and runs a fast-forward-only
 merge.
 
 - **Local changes:** fetch only, mark `Local changes`, leave the checkout alone.
-- **Diverged or force-pushed:** stop, mark `Diverged`, leave the checkout alone.
+- **Diverged or force-pushed:** stop, mark `Diverged`, and leave the checkout
+  alone until you use the repair action. Repair keeps a timestamped backup and
+  clones the branch fresh.
 - **Unreachable or deleted remote:** keep the last good copy and retry with
   backoff.
 

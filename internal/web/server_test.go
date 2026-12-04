@@ -1435,6 +1435,109 @@ func TestAddButtonOpensBranchPicker(t *testing.T) {
 	}
 }
 
+func TestRepairShowsConfirmation(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.Status = "diverged"
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	status, body := env.get(t, "/?repair="+repo.ID)
+	if status != http.StatusOK {
+		t.Fatalf("GET repair overlay = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "Repair owner/repo") {
+		t.Fatalf("repair heading is missing; body:\n%s", body)
+	}
+	if !strings.Contains(body, `action="/repos/`+repo.ID+`/repair"`) {
+		t.Fatalf("repair form is missing; body:\n%s", body)
+	}
+	if !strings.Contains(body, `name="keep_backup"`) {
+		t.Fatalf("repair backup option is missing; body:\n%s", body)
+	}
+	if !strings.Contains(body, "/?repair="+repo.ID) {
+		t.Fatalf("repair row action is missing; body:\n%s", body)
+	}
+}
+
+func TestRepairMovesCheckoutAndQueuesClone(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.Status = "diverged"
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo.Path, "local.txt"), []byte("local"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/"+repo.ID+"/repair", url.Values{
+		"csrf":        {csrf},
+		"keep_backup": {"yes"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST repair = %d, want 200; body:\n%s", status, body)
+	}
+	env.waitForSync(t)
+
+	got, _ := env.store.Repo(repo.ID)
+	if got.Status != "queued" {
+		t.Fatalf("status = %q, want queued", got.Status)
+	}
+	if !strings.HasPrefix(got.ReplaceBackup, repo.Path+".bak.") {
+		t.Fatalf("repair backup = %q", got.ReplaceBackup)
+	}
+	if !got.ReplaceKeep {
+		t.Fatal("repair backup is not kept")
+	}
+	if _, err := os.Stat(repo.Path); !os.IsNotExist(err) {
+		t.Fatalf("old checkout still exists: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(got.ReplaceBackup, "local.txt")); err != nil {
+		t.Fatalf("old checkout was not kept: %v", err)
+	}
+}
+
+func TestRepairRejectsNonDivergedRepository(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/"+repo.ID+"/repair", url.Values{
+		"csrf": {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST repair = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "not diverged") {
+		t.Fatalf("repair refusal is missing; body:\n%s", body)
+	}
+	if _, err := os.Stat(repo.Path); err != nil {
+		t.Fatalf("checkout was moved: %v", err)
+	}
+}
+
 func TestDeletePageShowsDeleteOption(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)

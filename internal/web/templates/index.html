@@ -262,6 +262,31 @@
 </div>
 {{end}}
 
+{{if .RepairOpen}}
+<div class="modal-backdrop"></div>
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="repair-title">
+  <div class="modal-card">
+    <p class="page-kicker">Repair repository</p>
+    <h2 id="repair-title">Repair {{.Repo.Owner}}/{{.Repo.Name}}?</h2>
+    <p>This checkout has diverged from the remote. Repair moves the current folder aside and clones the branch fresh.</p>
+    <p class="path-line"><code class="path">{{.Repo.Path}}</code></p>
+
+    <form method="post" action="/repos/{{.Repo.ID}}/repair" class="stack-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="checkbox-row">
+        <input type="checkbox" name="keep_backup" value="yes" checked>
+        <span>Keep a timestamped backup of the old folder</span>
+      </label>
+      <p class="danger-hint"><strong>The old folder is moved aside first.</strong> If the clone fails, it is moved back. Untick the backup box to delete it after a successful clone.</p>
+      <div class="modal-actions">
+        <button class="button button-danger" type="submit">Repair and clone</button>
+        <a class="button button-quiet" href="/">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
+
 {{if .BranchesOpen}}
 <div class="modal-backdrop"></div>
 <div class="modal" role="dialog" aria-modal="true" aria-labelledby="branches-title">

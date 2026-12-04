@@ -24,6 +24,9 @@
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <button class="icon-button" type="submit" title="Sync now" aria-label="Sync now">{{template "icon-sync"}}</button>
       </form>
+      {{if eq .Status "diverged"}}
+      <a class="icon-button icon-warning" href="/?repair={{.ID}}&sort={{$.Sort}}&view={{$.View}}{{if $.Query}}&q={{urlquery $.Query}}{{end}}" title="Repair diverged checkout" aria-label="Repair diverged checkout">{{template "icon-repair"}}</a>
+      {{end}}
       <form method="post" action="/repos/{{.ID}}/pause">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <button class="icon-button" type="submit" title="{{if .Paused}}Resume{{else}}Pause{{end}}" aria-label="{{if .Paused}}Resume{{else}}Pause{{end}}">

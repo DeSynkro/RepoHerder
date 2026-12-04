@@ -665,6 +665,11 @@ svg {
   color: var(--danger);
 }
 
+.icon-button.icon-warning:hover {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
 .icon-button svg {
   height: 16px;
   width: 16px;

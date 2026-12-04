@@ -67,6 +67,7 @@ type pageData struct {
 	// Confirmation overlays.
 	DeleteOpen        bool
 	ReplaceOpen       bool
+	RepairOpen        bool
 	BranchesOpen      bool
 	BranchRepo        string
 	Branches          []branchOption

@@ -152,7 +152,7 @@ Status values:
 | `ok` | Up to date. |
 | `updated` | Updated successfully on the last check. |
 | `dirty` | Local changes; fetched but not merged. |
-| `diverged` | Local and remote histories cannot fast-forward. |
+| `diverged` | Local and remote histories cannot fast-forward. Repair keeps a backup and re-clones. |
 | `unreachable` | Remote could not be reached; local copy kept. |
 | `error` | Another operation failed. |
 | `paused` | Scheduler skips this repository. |
@@ -183,7 +183,7 @@ instead of silently starting empty.
 | Clone fails | Remove the partial clone and mark `error`. Retry with backoff. |
 | Folder already exists at the destination | Show a replace overlay. Never overwrite without it. |
 | Local changes | Fetch only; mark `dirty`. |
-| Local commits or force-push | Fast-forward fails; mark `diverged`. Keep the copy. |
+| Local commits or force-push | Fast-forward fails; mark `diverged`. Repair keeps a backup and re-clones. |
 | Branch missing | Mark `error` with the branch name. |
 | Remote deleted or unreachable | Keep the last good copy; mark `unreachable` or `error`. |
 | Disk full or permission denied | Mark `error`; keep the existing copy. |
@@ -285,6 +285,5 @@ instead of silently starting empty.
 
 - Optional all-branch mirror mode.
 - Per-repository polling interval.
-- A "repair" action for diverged repositories with an explicit confirmation.
 - Import existing clones by scanning a root.
 - Optional webhook-triggered checks.

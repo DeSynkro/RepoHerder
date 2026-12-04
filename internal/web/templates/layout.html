@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/app.js" defer></script>
 </head>
-<body class="{{if .LoggedIn}}is-app{{else}}is-auth{{end}}{{if or .ReplaceOpen .DeleteOpen .BranchesOpen}} modal-open{{end}}">
+<body class="{{if .LoggedIn}}is-app{{else}}is-auth{{end}}{{if or .ReplaceOpen .DeleteOpen .RepairOpen .BranchesOpen}} modal-open{{end}}">
 {{if .LoggedIn}}
 <div class="app-shell">
   <aside class="sidebar">

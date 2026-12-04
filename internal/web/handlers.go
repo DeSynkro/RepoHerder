@@ -237,6 +237,18 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 		}
 		data.Repo = repo
 		data.DeleteOpen = true
+	} else if id := strings.TrimSpace(r.URL.Query().Get("repair")); id != "" {
+		repo, ok := s.store.Repo(id)
+		if !ok {
+			redirectWith(w, r, "/", "", "That repository is no longer tracked.")
+			return
+		}
+		if repo.Status != "diverged" {
+			redirectWith(w, r, "/#repo-"+id, "", "Only diverged repositories can be repaired.")
+			return
+		}
+		data.Repo = repo
+		data.RepairOpen = true
 	}
 	s.render(w, "index.html", http.StatusOK, data)
 }
@@ -1230,6 +1242,68 @@ func (s *Server) handleSyncAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirectWith(w, r, "/#repositories", fmt.Sprintf("Sync started for %d repositories.", count), "")
+}
+
+func (s *Server) handleRepairPost(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	id := r.PathValue("id")
+	keep := r.FormValue("keep_backup") == "yes"
+	var backup string
+	err := s.sync.WithRepoLock(id, func() error {
+		repo, ok := s.store.Repo(id)
+		if !ok {
+			return fmt.Errorf("repository is no longer tracked")
+		}
+		if repo.Status != "diverged" {
+			return fmt.Errorf("repository is not diverged")
+		}
+		info, err := os.Lstat(repo.Path)
+		if err != nil {
+			return fmt.Errorf("checkout is not available: %w", err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+			return fmt.Errorf("checkout is not a folder")
+		}
+
+		backup = s.replaceBackupPath(repo.Path)
+		if err := os.Rename(repo.Path, backup); err != nil {
+			return fmt.Errorf("move the old checkout aside: %w", err)
+		}
+		if _, _, err := s.store.Update(id, func(current *store.Repo) {
+			current.Status = "queued"
+			current.Message = ""
+			current.Failures = 0
+			current.NextCheckAt = s.now().UTC()
+			current.ReplaceBackup = backup
+			current.ReplaceKeep = keep
+		}); err != nil {
+			_ = os.Rename(backup, repo.Path)
+			backup = ""
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		redirectWith(w, r, "/#repo-"+id, "", "Could not repair: "+err.Error())
+		return
+	}
+
+	go s.syncOne(id)
+	message := "Repairing repository. The old folder is kept as a timestamped backup."
+	if !keep {
+		message = "Repairing repository. The old folder is removed after a successful clone."
+	}
+	redirectWith(w, r, "/#repo-"+id, "", message)
 }
 
 func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
