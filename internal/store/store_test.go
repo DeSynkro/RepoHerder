@@ -178,6 +178,43 @@ func TestAddRejectsSameURLAndBranch(t *testing.T) {
 	}
 }
 
+func TestStoreNotifications(t *testing.T) {
+	dir := t.TempDir()
+	s, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	settings := store.NotificationSettings{
+		Enabled:      true,
+		URL:          "https://example.com/hook",
+		Format:       "generic",
+		Events:       []string{"updated", "diverged"},
+		AllRepos:     false,
+		Repositories: []string{"one"},
+	}
+	if err := s.SetNotifications(settings); err != nil {
+		t.Fatal(err)
+	}
+
+	got := s.Notifications()
+	if !got.Enabled || got.URL != settings.URL || len(got.Events) != 2 || len(got.Repositories) != 1 {
+		t.Fatalf("Notifications = %+v", got)
+	}
+	got.Events[0] = "error"
+	if s.Notifications().Events[0] != "updated" {
+		t.Fatal("Notifications returned a shared events slice")
+	}
+
+	reopened, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reopened.Notifications().URL != settings.URL {
+		t.Fatalf("reopened notifications = %+v", reopened.Notifications())
+	}
+}
+
 func TestStoreTimezone(t *testing.T) {
 	dir := t.TempDir()
 	s, err := store.Open(dir)

@@ -24,11 +24,22 @@ const (
 
 // State is the complete persisted application state.
 type State struct {
-	Version           int      `json:"version"`
-	AdminPasswordHash string   `json:"admin_password_hash,omitempty"`
-	Timezone          string   `json:"timezone,omitempty"`
-	CustomHosts       []string `json:"custom_hosts,omitempty"`
-	Repos             []Repo   `json:"repos"`
+	Version           int                  `json:"version"`
+	AdminPasswordHash string               `json:"admin_password_hash,omitempty"`
+	Timezone          string               `json:"timezone,omitempty"`
+	Notifications     NotificationSettings `json:"notifications,omitempty"`
+	CustomHosts       []string             `json:"custom_hosts,omitempty"`
+	Repos             []Repo               `json:"repos"`
+}
+
+// NotificationSettings is the single outbound webhook configuration.
+type NotificationSettings struct {
+	Enabled      bool     `json:"enabled,omitempty"`
+	URL          string   `json:"url,omitempty"`
+	Format       string   `json:"format,omitempty"`
+	Events       []string `json:"events,omitempty"`
+	AllRepos     bool     `json:"all_repos,omitempty"`
+	Repositories []string `json:"repositories,omitempty"`
 }
 
 // Repo is one tracked repository.
@@ -343,6 +354,31 @@ func (s *Store) AdminHash() string {
 	return s.state.AdminPasswordHash
 }
 
+// Notifications returns a copy of the webhook settings.
+func (s *Store) Notifications() NotificationSettings {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	settings := s.state.Notifications
+	settings.Events = append([]string(nil), settings.Events...)
+	settings.Repositories = append([]string(nil), settings.Repositories...)
+	return settings
+}
+
+// SetNotifications stores the webhook settings.
+func (s *Store) SetNotifications(settings NotificationSettings) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := cloneState(s.state)
+	next.Notifications = settings
+	next.Notifications.Events = append([]string(nil), settings.Events...)
+	next.Notifications.Repositories = append([]string(nil), settings.Repositories...)
+	if err := s.saveLocked(next); err != nil {
+		return err
+	}
+	s.state = next
+	return nil
+}
+
 // Timezone is the last browser timezone reported to the server. The scheduler
 // uses it for automatic backup names, where no browser request is available.
 func (s *Store) Timezone() string {
@@ -430,6 +466,8 @@ func writeFileSynced(path string, data []byte) error {
 func cloneState(state State) State {
 	state.Repos = cloneRepos(state.Repos)
 	state.CustomHosts = append([]string(nil), state.CustomHosts...)
+	state.Notifications.Events = append([]string(nil), state.Notifications.Events...)
+	state.Notifications.Repositories = append([]string(nil), state.Notifications.Repositories...)
 	return state
 }
 
