@@ -78,12 +78,22 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		found, ok := s.sessionFromRequest(r)
 		if !ok {
-			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			s.redirectToLogin(w, r)
 			return
 		}
 		ctx := context.WithValue(r.Context(), sessionContextKey{}, found)
 		next(w, r.WithContext(ctx))
 	}
+}
+
+// redirectToLogin explains an expired session when the browser still has a
+// session cookie, and uses a plain redirect when it never had one.
+func (s *Server) redirectToLogin(w http.ResponseWriter, r *http.Request) {
+	if _, err := r.Cookie(sessionCookieName); err == nil {
+		redirectWith(w, r, "/login", "", "Your session expired. Please log in again.")
+		return
+	}
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
 func (s *Server) sessionFromRequest(r *http.Request) (session, bool) {

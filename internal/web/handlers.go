@@ -219,7 +219,7 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	found, ok := s.sessionFromRequest(r)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		s.redirectToLogin(w, r)
 		return
 	}
 

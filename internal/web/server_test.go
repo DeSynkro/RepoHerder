@@ -1548,6 +1548,29 @@ func TestFlashToastAppearsOnce(t *testing.T) {
 	}
 }
 
+func TestExpiredSessionShowsLoginNotice(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	serverURL, err := url.Parse(env.server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.client.Jar.SetCookies(serverURL, []*http.Cookie{{
+		Name:  "repoherder_session",
+		Value: "expired",
+		Path:  "/",
+	}})
+
+	status, body := env.get(t, "/")
+	if status != http.StatusOK {
+		t.Fatalf("GET / with expired session = %d, want login 200", status)
+	}
+	if !strings.Contains(body, "Your session expired") {
+		t.Fatalf("session notice is missing; body:\n%s", body)
+	}
+}
+
 func TestPasswordPageAndChange(t *testing.T) {
 	const oldPassword = "correct horse battery staple"
 	const newPassword = "a different long password"
