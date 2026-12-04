@@ -1498,7 +1498,7 @@ func TestAutoRepairCheckboxRendered(t *testing.T) {
 	env.waitForSync(t)
 
 	_, body := env.get(t, "/")
-	if !strings.Contains(body, `name="auto_repair"`) || !strings.Contains(body, "Automatically repair divergence") {
+	if !strings.Contains(body, `name="auto_repair"`) || !strings.Contains(body, "Automatically repair divergences") {
 		t.Fatal("auto repair checkbox is missing from the add form")
 	}
 	if !strings.Contains(body, "Repeated divergences keep creating backups") {

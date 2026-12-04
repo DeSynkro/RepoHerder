@@ -120,9 +120,9 @@
           <input type="checkbox" id="custom-dir" name="custom_dir" value="yes">
           <span>Use a custom directory</span>
         </label>
-        <label class="checkbox-row add-repair" title="Moves a diverged checkout to a timestamped backup and clones the branch fresh.">
+        <label class="checkbox-row add-repair" title="Automatic repair keeps a timestamped backup. Repeated divergences keep creating backups, so check your disk space regularly.">
           <input type="checkbox" name="auto_repair" value="yes">
-          <span>Automatically repair divergence</span>
+          <span>Automatically repair divergences</span>
         </label>
       </div>
 
@@ -295,9 +295,9 @@
         <input type="checkbox" name="include_host" value="yes" {{if .Repo.IncludeHost}}checked{{end}}>
         <span>Include host folder</span>
       </label>
-      <label class="checkbox-row">
-        <input type="checkbox" name="auto_repair" value="yes" {{if .Repo.AutoRepair}}checked{{end}}>
-        <span>Automatically repair divergence</span>
+      <label class="checkbox-row" title="Automatic repair keeps a timestamped backup. Repeated divergences keep creating backups, so check your disk space regularly.">
+        <input type="checkbox" name="auto_repair" value="yes" {if .Repo.AutoRepair}checked{end}>
+        <span>Automatically repair divergences</span>
       </label>
       <p class="hint"><strong>Automatic repair keeps a timestamped backup.</strong> Repeated divergences keep creating backups, so check your disk space regularly.</p>
       <p class="hint">The checkout moves to the new location. Local changes and Git history are kept. The storage root and branch stay the same.</p>

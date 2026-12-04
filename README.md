@@ -259,7 +259,7 @@ merge.
 - **Local changes:** fetch only, mark `Local changes`, leave the checkout alone.
 - **Diverged or force-pushed:** stop, mark `Diverged`, and leave the checkout
   alone until you use the repair action. Repair keeps a timestamped backup and
-  clones the branch fresh. If **Automatically repair divergence** is enabled,
+  clones the branch fresh. If **Automatically repair divergences** is enabled,
   RepoHerder does this on the next check and keeps the backup. Repeated
   divergences create more backups, so watch your disk space.
 - **Unreachable or deleted remote:** keep the last good copy and retry with
