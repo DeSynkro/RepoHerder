@@ -2,7 +2,7 @@
 
 FROM golang:1.27-alpine AS build
 
-ARG VERSION=1.1.0
+ARG VERSION=1.1.1
 WORKDIR /src
 
 COPY go.mod go.sum ./

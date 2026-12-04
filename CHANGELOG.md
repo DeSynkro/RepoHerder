@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.1 — 2026-12-04
+
+### Repository automation
+
+- Added per-repository automatic repair for diverged checkouts. It is off by
+  default and can be enabled in the Add form or the Edit overlay.
+- Automatic repair moves the old checkout to a timestamped backup, clones the
+  branch fresh, and restores the backup if the clone fails.
+- Added a shield indicator with an "Auto repair on." tooltip to rows where
+  automatic repair is enabled.
+- Automatic backup names follow the browser timezone saved in state, so they
+  match the local clock without a web request.
+- Documented the disk usage warning for repeated divergences.
+
 ## 1.1.0 — 2026-12-04
 
 ### Repositories
