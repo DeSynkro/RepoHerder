@@ -1328,6 +1328,7 @@ svg {
 }
 
 .repo-state {
+  justify-self: end;
   padding-top: 1px;
 }
 
@@ -2194,6 +2195,7 @@ body.modal-open {
   .repo-state {
     grid-column: 1;
     grid-row: 2;
+    justify-self: start;
   }
 
   .repo-actions {

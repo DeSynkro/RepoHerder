@@ -1548,17 +1548,25 @@ func TestRepositoryActionsReserveRepairSlot(t *testing.T) {
 	if !strings.Contains(body, `class="icon-slot"`) {
 		t.Fatal("non-diverged row does not reserve the repair slot")
 	}
+	syncAction := strings.Index(body, "/repos/"+repo.ID+"/sync")
+	if slot := strings.Index(body, `class="icon-slot"`); slot < 0 || syncAction < 0 || slot > syncAction {
+		t.Fatal("repair slot is not before the sync action")
+	}
 	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
 		current.Status = "diverged"
 	}); err != nil {
 		t.Fatal(err)
 	}
 	_, body = env.get(t, "/")
-	if !strings.Contains(body, `title="Repair diverged checkout"`) {
+	repair := strings.Index(body, `title="Repair diverged checkout"`)
+	if repair < 0 {
 		t.Fatal("diverged row does not show the repair action")
 	}
 	if strings.Contains(body, `class="icon-slot"`) {
 		t.Fatal("diverged row still renders the placeholder")
+	}
+	if syncAction := strings.Index(body, "/repos/"+repo.ID+"/sync"); syncAction < 0 || repair > syncAction {
+		t.Fatal("repair action is not before the sync action")
 	}
 }
 
