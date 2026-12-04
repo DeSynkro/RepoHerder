@@ -677,6 +677,22 @@ svg {
   width: 32px;
 }
 
+.icon-auto {
+  align-items: center;
+  color: var(--accent);
+  cursor: default;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+.icon-auto svg {
+  height: 16px;
+  width: 16px;
+}
+
 .icon-button svg {
   height: 16px;
   width: 16px;
@@ -1354,7 +1370,8 @@ svg {
 }
 
 .repo-list-compact .repo-actions .icon-button,
-.repo-list-compact .repo-actions .icon-slot {
+.repo-list-compact .repo-actions .icon-slot,
+.repo-list-compact .repo-actions .icon-auto {
   height: 28px;
   width: 28px;
 }

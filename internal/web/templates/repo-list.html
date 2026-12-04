@@ -22,6 +22,8 @@
     <div class="repo-actions">
       {{if eq .Status "diverged"}}
       <a class="icon-button icon-warning" href="/?repair={{.ID}}&sort={{$.Sort}}&view={{$.View}}{{if $.Query}}&q={{urlquery $.Query}}{{end}}" title="Repair diverged checkout" aria-label="Repair diverged checkout">{{template "icon-repair"}}</a>
+      {{else if .AutoRepair}}
+      <span class="icon-auto" role="img" aria-label="Auto repair on" title="Auto repair on.">{{template "icon-shield-check"}}</span>
       {{else}}
       <span class="icon-slot" aria-hidden="true"></span>
       {{end}}

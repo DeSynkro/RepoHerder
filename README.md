@@ -110,7 +110,8 @@ repository at once; the **Download** icon saves the last synced commit as a
 ZIP; **Remove** forgets the repository. A **Repair** icon appears when a
 checkout has diverged. A **Pencil** icon edits the category, subfolder, flat
 layout, host folder and automatic repair. Automatic repair keeps a timestamped
-backup and clones the branch fresh. The delete confirmation overlay has an
+backup and clones the branch fresh. A shield icon in the row shows when it is
+on. The delete confirmation overlay has an
 optional checkbox to delete the local checkout too.
 
 ### Supported hosts

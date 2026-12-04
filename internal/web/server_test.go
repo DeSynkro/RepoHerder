@@ -1654,6 +1654,42 @@ func TestRepositoryActionsReserveRepairSlot(t *testing.T) {
 	}
 }
 
+func TestRepositoryShowsAutoRepairIndicator(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.AutoRepair = true
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, `title="Auto repair on."`) {
+		t.Fatal("auto repair indicator is missing")
+	}
+	if strings.Contains(body, `title="Repair diverged checkout"`) {
+		t.Fatal("healthy row shows the manual repair action")
+	}
+	if strings.Contains(body, `class="icon-slot"`) {
+		t.Fatal("auto repair row shows the empty slot")
+	}
+
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.Status = "diverged"
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, body = env.get(t, "/")
+	if !strings.Contains(body, `title="Repair diverged checkout"`) {
+		t.Fatal("diverged row does not show the manual repair action")
+	}
+	if strings.Contains(body, `title="Auto repair on."`) {
+		t.Fatal("diverged row still shows the auto repair indicator")
+	}
+}
+
 func TestRepairShowsConfirmation(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)
