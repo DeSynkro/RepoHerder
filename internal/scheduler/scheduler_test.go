@@ -239,6 +239,116 @@ func TestRunOnceMarksLocalAheadAsDiverged(t *testing.T) {
 	}
 }
 
+func TestAutoRepairReclonesDivergedCheckout(t *testing.T) {
+	fake := newFakeGit()
+	fake.remoteHead = "remote-new"
+	fake.localHead = "local-old"
+	fake.ffErr = errors.New("not a fast-forward")
+	s, st, repo := newScheduler(t, fake)
+
+	if err := st.SetTimezone("Asia/Manila"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo.Path, "old.txt"), []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Update(repo.ID, func(current *store.Repo) { current.AutoRepair = true }); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	s.RunOnce(context.Background(), now)
+
+	got, _ := st.Repo(repo.ID)
+	if got.Status != "ok" {
+		t.Fatalf("status = %q, want ok", got.Status)
+	}
+	if got.Message != "Automatically repaired; backup kept." {
+		t.Fatalf("message = %q", got.Message)
+	}
+	if got.ReplaceBackup != "" {
+		t.Fatalf("replace backup = %q, want cleared", got.ReplaceBackup)
+	}
+	backup := repo.Path + ".bak.20261204-200000"
+	if _, err := os.Stat(filepath.Join(backup, "old.txt")); err != nil {
+		t.Fatalf("automatic repair backup is missing: %v", err)
+	}
+}
+
+func TestAutoRepairRestoresBackupOnCloneFailure(t *testing.T) {
+	fake := newFakeGit()
+	fake.remoteHead = "remote-new"
+	fake.localHead = "local-old"
+	fake.ffErr = errors.New("not a fast-forward")
+	fake.cloneErr = errors.New("clone failed")
+	s, st, repo := newScheduler(t, fake)
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo.Path, "old.txt"), []byte("old"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Update(repo.ID, func(current *store.Repo) { current.AutoRepair = true }); err != nil {
+		t.Fatal(err)
+	}
+
+	s.RunOnce(context.Background(), time.Now())
+
+	got, _ := st.Repo(repo.ID)
+	if got.Status != "error" {
+		t.Fatalf("status = %q, want error", got.Status)
+	}
+	if got.ReplaceBackup != "" {
+		t.Fatalf("replace backup = %q, want cleared", got.ReplaceBackup)
+	}
+	if _, err := os.Stat(filepath.Join(repo.Path, "old.txt")); err != nil {
+		t.Fatalf("old checkout was not restored: %v", err)
+	}
+	matches, err := filepath.Glob(repo.Path + ".bak.*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("backup was left behind: %v", matches)
+	}
+}
+
+func TestAutoRepairLocalOnlyCommit(t *testing.T) {
+	fake := newFakeGit()
+	fake.remoteHead = "remote-new"
+	fake.localHead = "local-only"
+	fake.ffNoop = true
+	s, st, repo := newScheduler(t, fake)
+
+	if err := os.MkdirAll(repo.Path, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Update(repo.ID, func(current *store.Repo) { current.AutoRepair = true }); err != nil {
+		t.Fatal(err)
+	}
+
+	s.RunOnce(context.Background(), time.Now())
+
+	got, _ := st.Repo(repo.ID)
+	if got.Status != "ok" {
+		t.Fatalf("status = %q, want ok", got.Status)
+	}
+	if got.Message != "Automatically repaired; backup kept." {
+		t.Fatalf("message = %q", got.Message)
+	}
+	matches, err := filepath.Glob(repo.Path + ".bak.*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 1 {
+		t.Fatalf("backups = %v, want one", matches)
+	}
+}
+
 func TestRunOnceKeepsDirtyRepository(t *testing.T) {
 	fake := newFakeGit()
 	fake.remoteHead = "remote-new"

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -366,6 +367,9 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 		return s.fail(repo, now, "error", err)
 	}
 	if err := s.git.FastForward(ctx, repo.Path, branch); err != nil {
+		if repo.AutoRepair {
+			return s.repairCheckout(ctx, repo, branch, now)
+		}
 		// A refused fast-forward is not a transient network error. Keep the
 		// checkout exactly as it is and wait for a person to resolve it.
 		return s.record(repo, branch, localHead, commitAt, now, "diverged", "fast-forward refused; resolve manually")
@@ -379,6 +383,9 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 		// The fast-forward was a no-op because the local branch has commits
 		// the remote does not. That is also a divergence the repair action
 		// can resolve, with a backup.
+		if repo.AutoRepair {
+			return s.repairCheckout(ctx, repo, branch, now)
+		}
 		return s.record(repo, branch, head, commitAt, now, "diverged", "local commits are not on the remote; use repair to match")
 	}
 	return s.update(repo.ID, func(current *store.Repo) {
@@ -392,6 +399,46 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 		current.Failures = 0
 		current.NextCheckAt = now.Add(s.interval)
 	})
+}
+
+// repairCheckout moves a diverged checkout to a timestamped backup and clones
+// the branch fresh. The backup is kept after a successful clone and restored
+// if the clone fails.
+func (s *Scheduler) repairCheckout(ctx context.Context, repo store.Repo, branch string, now time.Time) error {
+	backup := s.backupPath(repo.Path, now)
+	if err := os.Rename(repo.Path, backup); err != nil {
+		return s.fail(repo, now, "error", fmt.Errorf("automatic repair: %w", err))
+	}
+	repo.ReplaceBackup = backup
+	repo.ReplaceKeep = true
+	repo.Branch = branch
+	if err := s.update(repo.ID, func(current *store.Repo) {
+		current.ReplaceBackup = backup
+		current.ReplaceKeep = true
+	}); err != nil {
+		_ = os.Rename(backup, repo.Path)
+		return err
+	}
+	if err := s.clone(ctx, repo, now); err != nil {
+		return err
+	}
+	return s.update(repo.ID, func(current *store.Repo) {
+		current.Message = "Automatically repaired; backup kept."
+	})
+}
+
+func (s *Scheduler) backupPath(path string, now time.Time) string {
+	location := time.Local
+	if zone := s.store.Timezone(); zone != "" {
+		if parsed, err := time.LoadLocation(zone); err == nil {
+			location = parsed
+		}
+	}
+	backup := path + ".bak." + now.In(location).Format("20060102-150405")
+	if _, err := os.Lstat(backup); err == nil {
+		backup += "-" + strconv.FormatInt(now.UnixNano(), 36)
+	}
+	return backup
 }
 
 func (s *Scheduler) setStatus(id, status, message string, now time.Time) error {

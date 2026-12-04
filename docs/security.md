@@ -79,7 +79,8 @@ Replacing a folder moves it to a sibling named
 browser timezone cookie, falling back to the server timezone. If two
 replacements happen in the same second, a short suffix is added. The backup is
 kept by default; unticking the box deletes it only after the clone succeeds.
-If the clone fails, the old folder is moved back either way. The overlay warns that local changes,
+If the clone fails, the old folder is moved back either way. Automatic repair
+always keeps its backups, so repeated divergences can consume disk space. The overlay warns that local changes,
 uploads and untracked files are only kept when the backup is kept.
 
 Editing a repository's category or layout moves the checkout to a new path

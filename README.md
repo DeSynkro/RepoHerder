@@ -109,8 +109,9 @@ immediately;
 repository at once; the **Download** icon saves the last synced commit as a
 ZIP; **Remove** forgets the repository. A **Repair** icon appears when a
 checkout has diverged. A **Pencil** icon edits the category, subfolder, flat
-layout and host folder. The delete confirmation overlay has an optional checkbox
-to delete the local checkout too.
+layout, host folder and automatic repair. Automatic repair keeps a timestamped
+backup and clones the branch fresh. The delete confirmation overlay has an
+optional checkbox to delete the local checkout too.
 
 ### Supported hosts
 
@@ -258,7 +259,9 @@ merge.
 - **Local changes:** fetch only, mark `Local changes`, leave the checkout alone.
 - **Diverged or force-pushed:** stop, mark `Diverged`, and leave the checkout
   alone until you use the repair action. Repair keeps a timestamped backup and
-  clones the branch fresh.
+  clones the branch fresh. If **Automatically repair divergence** is enabled,
+  RepoHerder does this on the next check and keeps the backup. Repeated
+  divergences create more backups, so watch your disk space.
 - **Unreachable or deleted remote:** keep the last good copy and retry with
   backoff.
 

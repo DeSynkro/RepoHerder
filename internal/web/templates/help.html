@@ -46,7 +46,7 @@
       <div><dt>Up to date</dt><dd>The local commit matches the remote.</dd></div>
       <div><dt>Updated</dt><dd>A new remote commit was fast-forwarded at the last check. It becomes Up to date on the next check.</dd></div>
       <div><dt>Local changes</dt><dd>Changes exist in the checkout, so it was fetched but not overwritten.</dd></div>
-      <div><dt>Diverged</dt><dd>Local and remote histories cannot fast-forward. Use the repair icon to keep a timestamped backup and clone fresh.</dd></div>
+      <div><dt>Diverged</dt><dd>Local and remote histories cannot fast-forward. Use the repair icon to keep a timestamped backup and clone fresh. Automatic repair can do this for you on the next check.</dd></div>
       <div><dt>Unreachable / Error</dt><dd>The remote or disk could not be reached. The last good checkout is kept.</dd></div>
     </dl>
   </section>
@@ -64,7 +64,7 @@
       <li><strong>Download icon</strong> saves the last synced commit as a ZIP archive.</li>
       <li><strong>Sync now</strong> checks that repository immediately. <strong>Sync all</strong> checks every active repository and skips paused ones.</li>
       <li><strong>Pause</strong> stops scheduled checks. Sync now still works.</li>
-      <li><strong>Repair</strong> appears only when a checkout has diverged. It keeps a timestamped backup and clones the branch fresh.</li>
+      <li><strong>Repair</strong> appears only when a checkout has diverged. It keeps a timestamped backup and clones the branch fresh. Enable <strong>Automatically repair divergence</strong> in More options or the Edit overlay to run it automatically.</li>
       <li><strong>Edit</strong> changes the category, subfolder, flat layout or host folder. The checkout is moved to the new path.</li>
       <li><strong>Remove</strong> forgets the repository. You can also tick the box to delete its local checkout.</li>
     </ul>

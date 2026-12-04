@@ -125,6 +125,7 @@ operator deliberately mounted.
       "flat": false,
       "branch": "main",
       "folder": "repo-dev",
+      "auto_repair": true,
       "root": "/repos",
       "path": "/repos/Tools/gitlab.com/group/subgroup/repo",
       "added_at": "2026-12-02T10:00:00Z",
@@ -190,7 +191,7 @@ instead of silently starting empty.
 | Clone fails | Remove the partial clone and mark `error`. Retry with backoff. |
 | Folder already exists at the destination | Show a replace overlay. Never overwrite without it. |
 | Local changes | Fetch only; mark `dirty`. |
-| Local commits or force-push | Fast-forward fails; mark `diverged`. Repair keeps a backup and re-clones. |
+| Local commits or force-push | Fast-forward fails; mark `diverged`. Repair keeps a backup and re-clones. With `auto_repair`, the scheduler does it on the next check. |
 | Category or layout edit | Lock the repository, check the destination, move the checkout, update state, roll back on failure. |
 | Branch missing | Mark `error` with the branch name. |
 | Remote deleted or unreachable | Keep the last good copy; mark `unreachable` or `error`. |
