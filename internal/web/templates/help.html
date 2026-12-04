@@ -13,10 +13,11 @@
     <ol>
       <li>Paste an HTTPS link from GitHub, GitLab or Codeberg, such as <code>https://github.com/owner/repo</code> or <code>https://gitlab.com/group/subgroup/repo</code>.</li>
       <li>Leave the branch empty for the default branch, or type a branch name.</li>
+      <li>Use <strong>Browse branches</strong> to list the remote branches and tick the ones to track. Each branch becomes its own checkout.</li>
       <li>Optionally add a category. It becomes a folder above the owner name.</li>
       <li>Choose where the checkout should live and submit the form.</li>
     </ol>
-    <p class="muted">The clone starts in the background. The dashboard refreshes on its own.</p>
+    <p class="muted">The clone starts in the background. The dashboard refreshes on its own. A second branch is stored as <code>repo-branch</code>, with slashes replaced by dashes.</p>
     <p class="muted">Another host? Open <strong>Hosts</strong> in the sidebar, add its hostname, and tick the trust box. Only add a server you control or trust.</p>
   </section>
 
@@ -50,8 +51,8 @@
 
   <section class="panel help-section">
     <h2>Search, sorting and compact view</h2>
-    <p>Use the search box to match a category, owner, repository name, path or status.</p>
-    <p>Use <strong>Sort</strong> to order by category, owner, repository name, status, last check or last update.</p>
+    <p>Use the search box to match a category, owner, repository name, branch, path or status.</p>
+    <p>Use <strong>Sort</strong> to order by category, owner, repository name, status, last check, last sync or last commit.</p>
     <p><strong>Compact</strong> tightens the rows and hides the path, which is useful when you have a long list. Sort and view choices are remembered in your browser.</p>
   </section>
 

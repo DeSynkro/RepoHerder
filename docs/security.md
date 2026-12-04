@@ -35,6 +35,9 @@ are rejected when a repository is added. Set
 self-hosted server on your LAN. The host allowlist remains the primary control:
 a hostname not listed there is never contacted.
 
+Listing branches uses the same HTTPS host checks and the same per-host
+credentials as the clone.
+
 A DNS lookup is done once when the repository is added; a hostname that later
 changes to a private address is not re-checked. For a hostile network, use a
 fixed IP or a local DNS record.

@@ -82,8 +82,9 @@ of Compose, set `REPOHERDER_ADDR=:9000`.
 6. Submit the form.
 
 To track another branch of the same repository, add it again with a different
-branch. RepoHerder stores it beside the first checkout as `<name>-<branch>`,
-for example `site-dev` or `site-feature-foo`. Adding the same branch twice is
+branch, or use **Browse branches** to list the remote branches and tick the ones
+you want. RepoHerder stores each extra checkout as `<name>-<branch>`, for
+example `site-dev` or `site-feature-foo`. Adding the same branch twice is
 refused.
 
 If a folder already exists at the destination, RepoHerder shows a confirmation

@@ -221,6 +221,8 @@ instead of silently starting empty.
 - Server-rendered HTML, CSS only. All actions are normal form posts.
 - App shell with a sidebar for Repositories, Hosts and How to use, a top bar
   for adding and syncing, and a fluid content area.
+- Add form: a branch picker lists the remote branches, skips ones already
+  tracked, and adds the selected branches as separate checkouts.
 - Dashboard: stat cards, a compact add form with advanced options, repository
   rows, herd health by status, and recently updated repositories. The repo
   rows, stat cards, herd health and recent list refresh in place every five
