@@ -954,6 +954,22 @@ svg {
   justify-content: flex-start;
 }
 
+.branch-select-all {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.branch-select-all:hover {
+  color: var(--ink);
+}
+
 .add-advanced {
   border-top: 1px solid var(--line);
   margin-top: 14px;

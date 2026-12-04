@@ -276,6 +276,30 @@
     });
   }
 
+  const branchList = document.getElementById("branch-list");
+  const selectAllBranches = document.getElementById("select-all-branches");
+  if (branchList && selectAllBranches) {
+    const branchBoxes = () =>
+      Array.from(branchList.querySelectorAll('input[name="branch"]:not(:disabled)'));
+    const syncSelectAll = () => {
+      const boxes = branchBoxes();
+      const allChecked = boxes.length > 0 && boxes.every((box) => box.checked);
+      selectAllBranches.hidden = boxes.length === 0;
+      selectAllBranches.textContent = allChecked ? "Clear all" : "Select all";
+    };
+    selectAllBranches.addEventListener("click", (event) => {
+      event.preventDefault();
+      const boxes = branchBoxes();
+      const check = boxes.some((box) => !box.checked);
+      for (const box of boxes) {
+        box.checked = check;
+      }
+      syncSelectAll();
+    });
+    branchList.addEventListener("change", syncSelectAll);
+    syncSelectAll();
+  }
+
   localizeTimes(document);
 
   if (!document.hidden) {

@@ -599,8 +599,11 @@ func TestAddBranchesOffersReplaceForExistingFolder(t *testing.T) {
 	if !strings.Contains(body, "Some folders already exist") {
 		t.Fatalf("replace warning is missing; body:\n%s", body)
 	}
-	if !strings.Contains(body, `name="replace"`) || !strings.Contains(body, `name="keep_backup"`) {
-		t.Fatalf("replace and backup options are missing; body:\n%s", body)
+	if !strings.Contains(body, "Replace folders and add") || !strings.Contains(body, `name="replace" value="yes"`) {
+		t.Fatalf("replace action is missing; body:\n%s", body)
+	}
+	if !strings.Contains(body, `name="keep_backup"`) {
+		t.Fatalf("backup option is missing; body:\n%s", body)
 	}
 	if len(env.store.Repos()) != 0 {
 		t.Fatal("repository was added before the replace confirmation")
