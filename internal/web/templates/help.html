@@ -30,6 +30,7 @@
   owner/repo          ← no category</code></pre>
     <p class="muted">Typing <code>tools</code> reuses an existing <code>Tools</code> category. Categories disappear from the suggestions when no repository uses them.</p>
     <p>Tick <strong>Include host folder</strong> when the same owner and repository name exists on more than one host. The result is <code>github.com/owner/repo</code> or, with a category, <code>Tools/gitlab.com/group/repo</code>.</p>
+    <p>A custom subfolder sits inside the category, so category <code>Tools</code> with subfolder <code>MyGame</code> gives <code>repos/Tools/MyGame/owner/repo</code>.</p>
     <p>Tick <strong>Use repository name only</strong> to skip the owner folder. The result is <code>Tools/repo</code> or <code>repo</code>. Two different owners cannot both use the same flat name in one category.</p>
     <p class="muted">GitLab nested groups become folders: <code>repos/group/subgroup/repo</code>.</p>
     <p>Use the <strong>pencil</strong> icon on a repository to change its category, subfolder, flat layout or host folder. The checkout moves to the new path and keeps its files and history.</p>

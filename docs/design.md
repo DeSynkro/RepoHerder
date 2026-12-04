@@ -68,16 +68,23 @@ data/
     repoherder.log
   tmp/              temporary files; cleaned on startup
 repos/              default clone root
-  <subdir>/          optional custom-directory prefix
-    <category>/      optional category
-      <host>/        optional host folder (Include host folder)
+  <category>/       optional category
+    <subdir>/       optional custom subdirectory
+      <host>/       optional host folder (Include host folder)
         <owner>/
-          <group>/   nested GitLab groups
+          <group>/  nested GitLab groups
           <repo>/
-        <repo>/      flat layout, owner folder omitted
-    <owner>/         used when no category is set
+        <repo>/     flat layout, owner folder omitted
+    <owner>/        no subdirectory
       <repo>/
-    <repo>/          flat layout without a category
+    <repo>/         flat layout without a subdirectory
+  <subdir>/         custom subdirectory without a category
+    <host>/
+      <owner>/
+        <repo>/
+  <owner>/          no category or subdirectory
+    <repo>/
+  <repo>/           flat layout with no category or subdirectory
 ```
 
 Host folders are off by default so existing GitHub paths stay

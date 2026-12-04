@@ -29,11 +29,19 @@ func SafeJoinCategory(root, category, owner, name string) (string, error) {
 	return SafeJoinLayout(root, category, "", owner, name, false, false)
 }
 
-// SafeJoinLayout builds the path for the requested layout. Flat omits the
-// owner directory. IncludeHost adds the host below the category, which keeps
-// repositories with the same namespace on different hosts apart. Nested owners
-// such as GitLab's group/subgroup are split into separate directories.
+// SafeJoinLayout builds the path for the requested layout without a custom
+// subdirectory. Flat omits the owner directory. IncludeHost adds the host
+// below the category, which keeps repositories with the same namespace on
+// different hosts apart.
 func SafeJoinLayout(root, category, host, owner, name string, flat, includeHost bool) (string, error) {
+	return SafeJoinLayoutSubdir(root, category, "", host, owner, name, flat, includeHost)
+}
+
+// SafeJoinLayoutSubdir builds the path for the requested layout. The optional
+// custom subdirectory sits inside the category, so the result is
+// <root>/<category>/<subdir>/<host>/<owner>/<name>. Flat omits the owner
+// directory and IncludeHost adds the host folder above the owner.
+func SafeJoinLayoutSubdir(root, category, subdir, host, owner, name string, flat, includeHost bool) (string, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", fmt.Errorf("storage root is empty")
 	}
@@ -44,11 +52,16 @@ func SafeJoinLayout(root, category, host, owner, name string, flat, includeHost 
 	if category != "" && !validCategory(category) {
 		return "", fmt.Errorf("invalid category %q", category)
 	}
+	subdirParts, err := subdirParts(subdir)
+	if err != nil {
+		return "", err
+	}
 
 	parts := []string{}
 	if category != "" {
 		parts = append(parts, category)
 	}
+	parts = append(parts, subdirParts...)
 	if includeHost {
 		hostPart, err := hostComponent(host)
 		if err != nil {
@@ -82,25 +95,34 @@ func hostComponent(host string) (string, error) {
 	return host, nil
 }
 
-// SafeSubdir returns a directory below root. An empty subdir returns the root
-// itself. Every component is validated and the result cannot escape the root.
-func SafeSubdir(root, subdir string) (string, error) {
+// subdirParts validates a custom subdirectory and returns its components.
+func subdirParts(subdir string) ([]string, error) {
 	subdir = strings.TrimSpace(subdir)
 	if subdir == "" {
-		return safeJoin(root)
+		return nil, nil
 	}
 	if strings.HasPrefix(subdir, "/") || strings.HasPrefix(subdir, `\`) {
-		return "", fmt.Errorf("custom directory must be relative")
+		return nil, fmt.Errorf("custom directory must be relative")
 	}
 
 	parts := strings.Split(strings.ReplaceAll(subdir, `\`, "/"), "/")
 	if len(parts) > 8 {
-		return "", fmt.Errorf("custom directory is too deep")
+		return nil, fmt.Errorf("custom directory is too deep")
 	}
 	for _, part := range parts {
 		if !validCategory(part) {
-			return "", fmt.Errorf("invalid directory component %q", part)
+			return nil, fmt.Errorf("invalid directory component %q", part)
 		}
+	}
+	return parts, nil
+}
+
+// SafeSubdir returns a directory below root without applying a category. An
+// empty subdir returns the root itself.
+func SafeSubdir(root, subdir string) (string, error) {
+	parts, err := subdirParts(subdir)
+	if err != nil {
+		return "", err
 	}
 	return safeJoin(root, parts...)
 }

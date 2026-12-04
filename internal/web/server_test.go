@@ -723,7 +723,7 @@ func TestAddRepoCustomDirectory(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)
 
-	custom := filepath.Join(env.cfg.Roots[0].Path, "MyGame")
+	custom := filepath.Join(env.cfg.Roots[0].Path, "Tools", "MyGame")
 	if err := os.MkdirAll(custom, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -750,7 +750,7 @@ func TestAddRepoCustomDirectory(t *testing.T) {
 	if repo.Subdir != "MyGame" {
 		t.Fatalf("Subdir = %q, want MyGame", repo.Subdir)
 	}
-	wantPath := filepath.Join(env.cfg.Roots[0].Path, "MyGame", "Tools", "owner", "repo")
+	wantPath := filepath.Join(env.cfg.Roots[0].Path, "Tools", "MyGame", "owner", "repo")
 	if repo.Path != wantPath {
 		t.Fatalf("Path = %q, want %q", repo.Path, wantPath)
 	}
@@ -1478,12 +1478,13 @@ func TestEditMovesCheckout(t *testing.T) {
 	status, body := env.post(t, "/repos/"+repo.ID+"/edit", url.Values{
 		"csrf":     {csrf},
 		"category": {"Tools"},
+		"subdir":   {"MyGame"},
 	})
 	if status != http.StatusOK {
 		t.Fatalf("POST edit = %d, want 200; body:\n%s", status, body)
 	}
 
-	want := filepath.Join(env.cfg.Roots[0].Path, "Tools", "owner", "repo")
+	want := filepath.Join(env.cfg.Roots[0].Path, "Tools", "MyGame", "owner", "repo")
 	got, _ := env.store.Repo(repo.ID)
 	if got.Category != "Tools" {
 		t.Fatalf("category = %q, want Tools", got.Category)
@@ -2274,6 +2275,39 @@ func TestSyncAllButtonAndAction(t *testing.T) {
 
 	if got := env.syncer.count(); got != before+1 {
 		t.Fatalf("sync calls = %d, want %d (paused repo should be skipped)", got, before+1)
+	}
+}
+
+func TestDownloadAcceptsLegacySubdirLayout(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	legacy := filepath.Join(env.cfg.Roots[0].Path, "MyGame", "Tools", "owner", "repo")
+	if err := os.MkdirAll(legacy, 0755); err != nil {
+		t.Fatal(err)
+	}
+	repo := store.Repo{
+		ID:       "legacy",
+		URL:      "https://github.com/owner/repo",
+		Host:     "github.com",
+		Owner:    "owner",
+		Name:     "repo",
+		Category: "Tools",
+		Subdir:   "MyGame",
+		Root:     env.cfg.Roots[0].Path,
+		Path:     legacy,
+		Status:   "ok",
+	}
+	if err := env.store.Add(repo); err != nil {
+		t.Fatal(err)
+	}
+
+	status, _ := env.get(t, "/repos/legacy/download")
+	if status != http.StatusOK {
+		t.Fatalf("GET legacy download = %d, want 200", status)
+	}
+	if env.archive.path != legacy {
+		t.Fatalf("download path = %q, want %q", env.archive.path, legacy)
 	}
 }
 

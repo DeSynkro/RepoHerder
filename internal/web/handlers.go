@@ -681,12 +681,11 @@ func (s *Server) prepareAddFormWith(form addForm, extra []store.Repo) (addForm, 
 		form.Folder = form.Ref.Name
 	}
 
-	base, err := storage.SafeSubdir(form.Root.Path, form.Subdir)
+	destination, err := storage.SafeJoinLayoutSubdir(form.Root.Path, form.Category, form.Subdir, form.Ref.Host, form.Ref.Owner, form.Folder, form.Flat, form.IncludeHost)
 	if err != nil {
-		return form, "That custom directory is not allowed."
-	}
-	destination, err := storage.SafeJoinLayout(base, form.Category, form.Ref.Host, form.Ref.Owner, form.Folder, form.Flat, form.IncludeHost)
-	if err != nil {
+		if strings.Contains(err.Error(), "directory") {
+			return form, "That custom directory is not allowed."
+		}
 		return form, err.Error()
 	}
 	form.Destination = destination
@@ -1278,11 +1277,7 @@ func (s *Server) handleEditRepoPost(w http.ResponseWriter, r *http.Request) {
 			return fmt.Errorf("repository is no longer tracked")
 		}
 
-		base, err := storage.SafeSubdir(repo.Root, subdir)
-		if err != nil {
-			return fmt.Errorf("that subfolder is not allowed")
-		}
-		target, err := storage.SafeJoinLayout(base, category, repo.Host, repo.Owner, repo.FolderName(), flat, includeHost)
+		target, err := storage.SafeJoinLayoutSubdir(repo.Root, category, subdir, repo.Host, repo.Owner, repo.FolderName(), flat, includeHost)
 		if err != nil {
 			return err
 		}
@@ -1523,18 +1518,25 @@ func (s *Server) checkoutPath(repo store.Repo) (string, config.Root, error) {
 		return "", config.Root{}, fmt.Errorf("storage root is not configured")
 	}
 
-	base, err := storage.SafeSubdir(root.Path, repo.Subdir)
+	expected, err := storage.SafeJoinLayoutSubdir(root.Path, repo.Category, repo.Subdir, repo.Host, repo.Owner, repo.FolderName(), repo.Flat, repo.IncludeHost)
 	if err != nil {
 		return "", config.Root{}, err
 	}
-	expected, err := storage.SafeJoinLayout(base, repo.Category, repo.Host, repo.Owner, repo.FolderName(), repo.Flat, repo.IncludeHost)
-	if err != nil {
-		return "", config.Root{}, err
+
+	// Older versions put the custom subdirectory before the category. Accept
+	// that stored path so downloads and deletes keep working until the
+	// repository is edited and moved to the new order.
+	legacy := ""
+	if base, legacyErr := storage.SafeSubdir(root.Path, repo.Subdir); legacyErr == nil {
+		if path, pathErr := storage.SafeJoinLayout(base, repo.Category, repo.Host, repo.Owner, repo.FolderName(), repo.Flat, repo.IncludeHost); pathErr == nil {
+			legacy = path
+		}
 	}
-	if filepath.Clean(expected) != filepath.Clean(repo.Path) {
+	stored := filepath.Clean(repo.Path)
+	if stored != filepath.Clean(expected) && (legacy == "" || stored != filepath.Clean(legacy)) {
 		return "", config.Root{}, fmt.Errorf("stored path does not match the repository")
 	}
-	return expected, root, nil
+	return repo.Path, root, nil
 }
 
 func archiveFilename(value string) string {

@@ -176,6 +176,9 @@ and optionally type a subfolder. The picker suggests existing subfolders under
 that location; you can also type a relative path. The default remains
 `./repos`.
 
+The subfolder sits inside the category. For example, category `Tools` with
+subfolder `MyGame` produces `repos/Tools/MyGame/owner/repo`.
+
 The folder must already exist, and the container user (`PUID` / `PGID`) must be
 able to write to it. Subfolders inside a configured folder work normally.
 

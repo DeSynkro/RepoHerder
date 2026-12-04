@@ -241,3 +241,20 @@ func TestCheckDestination(t *testing.T) {
 		t.Fatal("CheckDestination accepted an existing symlink")
 	}
 }
+
+func TestSafeJoinLayoutSubdirOrder(t *testing.T) {
+	root := t.TempDir()
+
+	got, err := storage.SafeJoinLayoutSubdir(root, "Tools", "MyGame", "gitlab.com", "group/subgroup", "repo", false, true)
+	if err != nil {
+		t.Fatalf("SafeJoinLayoutSubdir returned error: %v", err)
+	}
+	want := filepath.Join(root, "Tools", "MyGame", "gitlab.com", "group", "subgroup", "repo")
+	if got != want {
+		t.Fatalf("SafeJoinLayoutSubdir = %q, want %q", got, want)
+	}
+
+	if _, err := storage.SafeJoinLayoutSubdir(root, "Tools", "../escape", "", "owner", "repo", false, false); err == nil {
+		t.Fatal("SafeJoinLayoutSubdir accepted an unsafe subdirectory")
+	}
+}
