@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.2 — 2026-12-04
+
+### Notifications
+
+- Added a Notifications page below Hosts.
+- Send Updated, Diverged, Repaired and Error events to Discord, Slack, ntfy or
+  a generic webhook.
+- Select all repositories, or choose individual repositories.
+- Automatic Discord, Slack and ntfy formats, with generic JSON as the fallback.
+- Optional RepoHerder name and logo branding.
+- Added a Send test button that posts without saving.
+- The webhook URL is stored in `state.json` and is never logged.
+- Repositories with the same name show their branch in the selection list.
+- Notifications are marked as beta.
+
 ## 1.1.1 — 2026-12-04
 
 ### Repository automation

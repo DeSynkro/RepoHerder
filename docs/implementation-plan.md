@@ -581,7 +581,7 @@ Trimmed version of the Pipeweaver layout: banner, tagline, short description, qu
 
 Make targets `build`, `test`, `vet` and `run`, with local Go caches under
 `.cache/`. GPL-3.0-only license. `VERSION` started at `0.1.0`; the current release is
-`1.1.1`.
+`1.1.2`.
 
 - [ ] **Step 7: Run the final checks**
 
