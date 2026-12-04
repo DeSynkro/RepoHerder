@@ -15,7 +15,7 @@
 
 ## Repository management
 
-- Rename or move a category.
+- Rename a category in bulk.
 - Adopt an existing local clone instead of replacing it.
   - Confirm it is a Git checkout with the same remote and branch.
   - Keep local changes and untracked files; never overwrite them.
