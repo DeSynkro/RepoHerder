@@ -375,6 +375,12 @@ func (s *Scheduler) updateCheckout(ctx context.Context, repo store.Repo, now tim
 	if err != nil {
 		return s.fail(repo, now, "error", err)
 	}
+	if head != remoteHead {
+		// The fast-forward was a no-op because the local branch has commits
+		// the remote does not. That is also a divergence the repair action
+		// can resolve, with a backup.
+		return s.record(repo, branch, head, commitAt, now, "diverged", "local commits are not on the remote; use repair to match")
+	}
 	return s.update(repo.ID, func(current *store.Repo) {
 		current.Branch = branch
 		current.Status = "updated"

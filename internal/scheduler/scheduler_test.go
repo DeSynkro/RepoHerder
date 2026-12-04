@@ -31,6 +31,7 @@ type fakeGit struct {
 	remoteErr error
 	fetchErr  error
 	ffErr     error
+	ffNoop    bool
 	cloneErr  error
 
 	entered chan struct{}
@@ -124,6 +125,9 @@ func (f *fakeGit) FastForward(context.Context, string, string) error {
 	if f.ffErr != nil {
 		return f.ffErr
 	}
+	if f.ffNoop {
+		return nil
+	}
 	f.mu.Lock()
 	f.localHead = f.remoteHead
 	f.localCommitAt = f.remoteCommitAt
@@ -214,6 +218,24 @@ func TestRunOnceUpdatesChangedRepository(t *testing.T) {
 	}
 	if fake.count("Fetch") != 1 || fake.count("FastForward") != 1 {
 		t.Fatalf("changed repo did not fetch/ff: fetch=%d ff=%d", fake.count("Fetch"), fake.count("FastForward"))
+	}
+}
+
+func TestRunOnceMarksLocalAheadAsDiverged(t *testing.T) {
+	fake := newFakeGit()
+	fake.remoteHead = "remote-new"
+	fake.localHead = "local-only"
+	fake.ffNoop = true
+	s, st, _ := newScheduler(t, fake)
+
+	s.RunOnce(context.Background(), time.Now())
+
+	got, _ := st.Repo("abc")
+	if got.Status != "diverged" {
+		t.Fatalf("status = %q, want diverged", got.Status)
+	}
+	if got.LastCommit != "local-only" {
+		t.Fatalf("last commit = %q, want local-only", got.LastCommit)
 	}
 }
 
