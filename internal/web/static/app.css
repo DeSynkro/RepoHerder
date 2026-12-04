@@ -914,12 +914,6 @@ svg {
   flex: 0 0 auto;
 }
 
-.add-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 8px;
-}
-
 .branch-list {
   display: flex;
   flex-direction: column;
@@ -2165,11 +2159,6 @@ body.modal-open {
   .add-grid .field,
   .field-url {
     flex: 1 1 100%;
-  }
-
-  .add-actions {
-    flex-direction: column;
-    width: 100%;
   }
 
   .add-button {

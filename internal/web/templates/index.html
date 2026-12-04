@@ -95,10 +95,6 @@
         <input id="repo-url" name="url" type="url" placeholder="https://github.com/owner/repo" autocomplete="url" required>
       </div>
       <div class="field">
-        <label for="repo-branch">Branch <span class="optional">optional</span></label>
-        <input id="repo-branch" name="branch" type="text" placeholder="Default branch">
-      </div>
-      <div class="field">
         <label for="repo-category">
           Category <span class="optional">optional</span>
           <span class="tooltip" title="Optional folder between the clone root and the owner. Example: Tools/owner/repo.">?</span>
@@ -106,10 +102,7 @@
         <input id="repo-category" name="category" type="text" list="category-list" placeholder="Uncategorized" maxlength="64">
         <datalist id="category-list">{{range .Categories}}<option value="{{.}}"></option>{{end}}</datalist>
       </div>
-      <div class="add-actions">
-        <button class="button button-primary add-button" type="submit">Add repository</button>
-        <button class="button button-quiet add-button" type="submit" formaction="/repos/branches">Browse branches</button>
-      </div>
+      <button class="button button-primary add-button" type="submit" formaction="/repos/branches">Add repository</button>
     </div>
 
     <details class="add-advanced">

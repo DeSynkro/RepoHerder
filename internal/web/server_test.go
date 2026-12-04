@@ -1305,15 +1305,25 @@ func TestHelpPageAndHeaderLink(t *testing.T) {
 	}
 }
 
-func TestCategoryFieldFollowsBranch(t *testing.T) {
+func TestAddButtonOpensBranchPicker(t *testing.T) {
 	env := newTestEnv(t)
 	env.setupAndLogin(t)
 
 	_, body := env.get(t, "/")
-	branch := strings.Index(body, `id="repo-branch"`)
+	if strings.Contains(body, `id="select-branches"`) {
+		t.Fatal("the separate branch picker button should be gone")
+	}
+	if strings.Contains(body, `id="repo-branch"`) {
+		t.Fatal("the branch text field should be gone")
+	}
+	if !strings.Contains(body, `formaction="/repos/branches"`) {
+		t.Fatal("the add button does not open the branch picker")
+	}
+	url := strings.Index(body, `id="repo-url"`)
 	category := strings.Index(body, `id="repo-category"`)
-	if branch < 0 || category < 0 || branch > category {
-		t.Fatal("category field is not to the right of the branch field")
+	add := strings.Index(body, `formaction="/repos/branches"`)
+	if url < 0 || category < 0 || add < 0 || !(url < category && category < add) {
+		t.Fatal("add form is not in URL, category, add order")
 	}
 	if !strings.Contains(body, "Optional folder between the clone root") {
 		t.Fatal("category tooltip is missing")

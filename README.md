@@ -76,16 +76,17 @@ of Compose, set `REPOHERDER_ADDR=:9000`.
    `https://github.com/owner/repo` or
    `https://gitlab.com/group/subgroup/repo`.
 3. Optionally type a category, or pick one from the suggestions.
-4. Leave the branch empty to use the default branch, or type a branch name.
+4. Click **Add repository**. The branch picker opens with the default branch
+   already ticked. Tick any other branches you want, then click
+   **Add selected branches**.
 5. Leave the default storage location, or tick **Use a custom directory** to
    choose a mounted folder and optional subfolder.
 6. Submit the form.
 
-To track another branch of the same repository, add it again with a different
-branch, or use **Browse branches** to list the remote branches and tick the ones
-you want. RepoHerder stores each extra checkout as `<name>-<branch>`, for
-example `site-dev` or `site-feature-foo`. Adding the same branch twice is
-refused.
+To track another branch of the same repository, click **Add repository** and
+tick the extra branches in the picker. RepoHerder stores each extra checkout as
+`<name>-<branch>`, for example `site-dev` or `site-feature-foo`. Adding the same
+branch twice is refused.
 
 If a folder already exists at the destination, RepoHerder shows a confirmation
 over the dashboard instead of overwriting it. The backup box is ticked by
