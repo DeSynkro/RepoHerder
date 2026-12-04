@@ -26,6 +26,7 @@ const (
 type State struct {
 	Version           int      `json:"version"`
 	AdminPasswordHash string   `json:"admin_password_hash,omitempty"`
+	Timezone          string   `json:"timezone,omitempty"`
 	CustomHosts       []string `json:"custom_hosts,omitempty"`
 	Repos             []Repo   `json:"repos"`
 }
@@ -339,6 +340,32 @@ func (s *Store) AdminHash() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.state.AdminPasswordHash
+}
+
+// Timezone is the last browser timezone reported to the server. The scheduler
+// uses it for automatic backup names, where no browser request is available.
+func (s *Store) Timezone() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.state.Timezone
+}
+
+// SetTimezone stores the browser timezone. It avoids a write when the value is
+// unchanged.
+func (s *Store) SetTimezone(zone string) error {
+	zone = strings.TrimSpace(zone)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if zone == s.state.Timezone {
+		return nil
+	}
+	next := cloneState(s.state)
+	next.Timezone = zone
+	if err := s.saveLocked(next); err != nil {
+		return err
+	}
+	s.state = next
+	return nil
 }
 
 // SetAdminHash stores the password hash used by the web UI.

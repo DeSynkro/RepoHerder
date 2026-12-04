@@ -178,6 +178,31 @@ func TestAddRejectsSameURLAndBranch(t *testing.T) {
 	}
 }
 
+func TestStoreTimezone(t *testing.T) {
+	dir := t.TempDir()
+	s, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Timezone(); got != "" {
+		t.Fatalf("Timezone = %q, want empty", got)
+	}
+	if err := s.SetTimezone("Asia/Manila"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Timezone(); got != "Asia/Manila" {
+		t.Fatalf("Timezone = %q, want Asia/Manila", got)
+	}
+
+	reopened, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reopened.Timezone(); got != "Asia/Manila" {
+		t.Fatalf("reopened Timezone = %q, want Asia/Manila", got)
+	}
+}
+
 func TestUpdateAndRemove(t *testing.T) {
 	dir := t.TempDir()
 	s, err := store.Open(dir)

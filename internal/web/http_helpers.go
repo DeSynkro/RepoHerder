@@ -311,6 +311,13 @@ func (s *Server) backupLocation(r *http.Request) *time.Location {
 }
 
 func (s *Server) baseData(r *http.Request, title string) pageData {
+	if cookie, err := r.Cookie(tzCookieName); err == nil {
+		if zone, err := url.QueryUnescape(cookie.Value); err == nil && zone != "" {
+			if _, err := time.LoadLocation(zone); err == nil {
+				_ = s.store.SetTimezone(zone)
+			}
+		}
+	}
 	flashKind, flashText := readFlash(r)
 	theme := "dark"
 	if cookie, err := r.Cookie(themeCookieName); err == nil {
