@@ -1971,6 +1971,18 @@ func TestSyncAllButtonAndAction(t *testing.T) {
 	if !strings.Contains(body, "/repos/sync-all") {
 		t.Fatal("Sync all button is missing")
 	}
+	syncAll := strings.Index(body, "/repos/sync-all")
+	refresh := strings.Index(body, `id="refresh-repos"`)
+	repoList := strings.Index(body, `id="repo-list"`)
+	if syncAll < 0 || refresh < 0 || repoList < 0 || !(syncAll < refresh && refresh < repoList) {
+		t.Fatal("Sync all is not to the left of Refresh in the repository panel")
+	}
+	if !strings.Contains(body, "M20.5 12a8.5 8.5 0 0 1-14.6 6") {
+		t.Fatal("Refresh icon is missing")
+	}
+	if strings.Contains(body, `href="/#add-repository"`) {
+		t.Fatal("the topbar Add repository shortcut is still present")
+	}
 	csrf := extractCSRF(t, body)
 
 	repos := env.store.Repos()

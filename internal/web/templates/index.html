@@ -156,7 +156,11 @@
       </div>
       <div class="panel-actions">
         <span class="count" id="repo-count">{{len .Repos}}</span>
-        <a class="button button-quiet button-small" id="refresh-repos" href="/">Refresh</a>
+        <form method="post" action="/repos/sync-all" class="inline-form">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <button class="button button-secondary button-small" type="submit">{{template "icon-sync"}}Sync all</button>
+        </form>
+        <a class="button button-primary button-small" id="refresh-repos" href="/">{{template "icon-refresh"}}Refresh</a>
       </div>
     </div>
 

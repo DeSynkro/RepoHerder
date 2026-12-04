@@ -106,11 +106,6 @@
       </div>
       <div class="topbar-actions">
         {{template "themeToggle" .}}
-        <a class="button button-quiet button-small" href="/#add-repository">{{template "icon-plus"}}Add repository</a>
-        <form method="post" action="/repos/sync-all" class="inline-form">
-          <input type="hidden" name="csrf" value="{{.CSRF}}">
-          <button class="button button-primary button-small" type="submit">{{template "icon-sync"}}Sync all</button>
-        </form>
       </div>
     </header>
 

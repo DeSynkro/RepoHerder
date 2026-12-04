@@ -601,6 +601,17 @@ svg {
   color: var(--ink);
 }
 
+.button-secondary {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.button-secondary:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
 .button-small {
   border-radius: 7px;
   font-size: 13px;
