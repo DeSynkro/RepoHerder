@@ -44,6 +44,7 @@ type Repo struct {
 	Flat          bool      `json:"flat,omitempty"`
 	Branch        string    `json:"branch"`
 	Folder        string    `json:"folder,omitempty"`
+	AutoRepair    bool      `json:"auto_repair,omitempty"`
 	Root          string    `json:"root"`
 	Path          string    `json:"path"`
 	AddedAt       time.Time `json:"added_at"`

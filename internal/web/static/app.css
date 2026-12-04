@@ -1037,7 +1037,8 @@ svg {
 
 .advanced-options .add-flat,
 .advanced-options .add-host,
-.advanced-options .add-custom {
+.advanced-options .add-custom,
+.advanced-options .add-repair {
   flex: 0 1 auto;
   font-weight: 400;
 }

@@ -519,10 +519,11 @@ func TestAddSelectedBranches(t *testing.T) {
 	_, body := env.get(t, "/")
 	csrf := extractCSRF(t, body)
 	status, body := env.post(t, "/repos/branches/add", url.Values{
-		"url":    {"https://github.com/owner/repo"},
-		"root":   {env.cfg.Roots[0].Path},
-		"csrf":   {csrf},
-		"branch": {"main", "dev"},
+		"url":         {"https://github.com/owner/repo"},
+		"root":        {env.cfg.Roots[0].Path},
+		"csrf":        {csrf},
+		"branch":      {"main", "dev"},
+		"auto_repair": {"yes"},
 	})
 	if status != http.StatusOK {
 		t.Fatalf("POST /repos/branches/add = %d, want 200; body:\n%s", status, body)
@@ -537,6 +538,9 @@ func TestAddSelectedBranches(t *testing.T) {
 	}
 	if repos[0].Branch != "main" || repos[0].Folder != "" {
 		t.Fatalf("first branch = %q folder %q, want main and the plain name", repos[0].Branch, repos[0].Folder)
+	}
+	if !repos[0].AutoRepair || !repos[1].AutoRepair {
+		t.Fatal("auto repair was not preserved through the branch picker")
 	}
 	if repos[1].Branch != "dev" || repos[1].Folder != "repo-dev" {
 		t.Fatalf("second branch = %q folder %q, want dev and repo-dev", repos[1].Branch, repos[1].Folder)
@@ -1432,6 +1436,86 @@ func TestAddButtonOpensBranchPicker(t *testing.T) {
 	}
 	if !strings.Contains(body, "Optional folder between the clone root") {
 		t.Fatal("category tooltip is missing")
+	}
+}
+
+func TestAddRepoWithAutoRepair(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos", url.Values{
+		"url":         {"https://github.com/owner/repo"},
+		"root":        {env.cfg.Roots[0].Path},
+		"csrf":        {csrf},
+		"auto_repair": {"yes"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos = %d, want 200; body:\n%s", status, body)
+	}
+	repos := env.store.Repos()
+	if len(repos) != 1 || !repos[0].AutoRepair {
+		t.Fatalf("auto repair was not saved: %+v", repos)
+	}
+}
+
+func TestEditTogglesAutoRepair(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	toggle := func(autoRepair bool) store.Repo {
+		_, body := env.get(t, "/")
+		csrf := extractCSRF(t, body)
+		values := url.Values{
+			"csrf": {csrf},
+		}
+		if autoRepair {
+			values.Set("auto_repair", "yes")
+		}
+		status, body := env.post(t, "/repos/"+repo.ID+"/edit", values)
+		if status != http.StatusOK {
+			t.Fatalf("POST edit = %d, want 200; body:\n%s", status, body)
+		}
+		got, _ := env.store.Repo(repo.ID)
+		return got
+	}
+
+	if got := toggle(true); !got.AutoRepair {
+		t.Fatal("auto repair was not enabled")
+	}
+	if got := toggle(false); got.AutoRepair {
+		t.Fatal("auto repair was not disabled")
+	}
+}
+
+func TestAutoRepairCheckboxRendered(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	repo := env.addRepo(t, "")
+	env.waitForSync(t)
+
+	_, body := env.get(t, "/")
+	if !strings.Contains(body, `name="auto_repair"`) || !strings.Contains(body, "Automatically repair divergence") {
+		t.Fatal("auto repair checkbox is missing from the add form")
+	}
+	if !strings.Contains(body, "Repeated divergences keep creating backups") {
+		t.Fatal("auto repair disk warning is missing from the add form")
+	}
+
+	if _, _, err := env.store.Update(repo.ID, func(current *store.Repo) {
+		current.AutoRepair = true
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, body = env.get(t, "/?edit="+repo.ID)
+	if !strings.Contains(body, `name="auto_repair" value="yes" checked`) {
+		t.Fatal("auto repair checkbox is not checked in the edit overlay")
+	}
+	if !strings.Contains(body, "Repeated divergences keep creating backups") {
+		t.Fatal("auto repair disk warning is missing from the edit overlay")
 	}
 }
 

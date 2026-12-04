@@ -86,6 +86,7 @@ type pageData struct {
 	FormSubdir        string
 	FormFlat          bool
 	FormIncludeHost   bool
+	FormAutoRepair    bool
 	FormCustom        bool
 }
 

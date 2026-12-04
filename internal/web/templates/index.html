@@ -120,6 +120,10 @@
           <input type="checkbox" id="custom-dir" name="custom_dir" value="yes">
           <span>Use a custom directory</span>
         </label>
+        <label class="checkbox-row add-repair" title="Moves a diverged checkout to a timestamped backup and clones the branch fresh.">
+          <input type="checkbox" name="auto_repair" value="yes">
+          <span>Automatically repair divergence</span>
+        </label>
       </div>
 
       <div id="custom-dir-fields" class="custom-dir-fields">
@@ -140,6 +144,7 @@
           <code>REPOHERDER_HOST_PATH_1</code> (up to <code>_5</code>) in
           <code>.env</code>, then run <code>docker compose up -d</code>.
         </p>
+        <p class="hint"><strong>Automatic repair keeps a timestamped backup.</strong> Repeated divergences keep creating backups, so check your disk space regularly.</p>
       </div>
     </details>
 
@@ -221,6 +226,7 @@
       <input type="hidden" name="subdir" value="{{.FormSubdir}}">
       {{if .FormFlat}}<input type="hidden" name="flat" value="yes">{{end}}
       {{if .FormIncludeHost}}<input type="hidden" name="include_host" value="yes">{{end}}
+      {{if .FormAutoRepair}}<input type="hidden" name="auto_repair" value="yes">{{end}}
       {{if .FormCustom}}<input type="hidden" name="custom_dir" value="yes">{{end}}
 
       <label class="checkbox-row">
@@ -289,6 +295,11 @@
         <input type="checkbox" name="include_host" value="yes" {{if .Repo.IncludeHost}}checked{{end}}>
         <span>Include host folder</span>
       </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="auto_repair" value="yes" {{if .Repo.AutoRepair}}checked{{end}}>
+        <span>Automatically repair divergence</span>
+      </label>
+      <p class="hint"><strong>Automatic repair keeps a timestamped backup.</strong> Repeated divergences keep creating backups, so check your disk space regularly.</p>
       <p class="hint">The checkout moves to the new location. Local changes and Git history are kept. The storage root and branch stay the same.</p>
       <div class="modal-actions">
         <button class="button button-primary" type="submit">Save changes</button>
@@ -340,6 +351,7 @@
       <input type="hidden" name="subdir" value="{{.FormSubdir}}">
       {{if .FormFlat}}<input type="hidden" name="flat" value="yes">{{end}}
       {{if .FormIncludeHost}}<input type="hidden" name="include_host" value="yes">{{end}}
+      {{if .FormAutoRepair}}<input type="hidden" name="auto_repair" value="yes">{{end}}
       {{if .FormCustom}}<input type="hidden" name="custom_dir" value="yes">{{end}}
 
       {{if .BranchConflicts}}

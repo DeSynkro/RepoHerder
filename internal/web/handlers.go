@@ -582,6 +582,7 @@ type addForm struct {
 	URL         string
 	Branch      string
 	Folder      string
+	AutoRepair  bool
 	Category    string
 	Root        config.Root
 	Subdir      string
@@ -607,6 +608,7 @@ func (s *Server) parseAddOptions(r *http.Request) (addForm, string) {
 	form.URL = strings.TrimSpace(r.FormValue("url"))
 	form.Branch = strings.TrimSpace(r.FormValue("branch"))
 	form.Folder = strings.TrimSpace(r.FormValue("folder"))
+	form.AutoRepair = r.FormValue("auto_repair") == "yes"
 	form.Category = canonicalCategory(r.FormValue("category"), categoryNames(s.store.Repos()))
 	form.Flat = r.FormValue("flat") == "yes"
 	form.IncludeHost = r.FormValue("include_host") == "yes"
@@ -776,6 +778,7 @@ func (s *Server) repoFromForm(form addForm) store.Repo {
 		Subdir:      form.Subdir,
 		Flat:        form.Flat,
 		Branch:      form.Branch,
+		AutoRepair:  form.AutoRepair,
 		Root:        form.Root.Path,
 		Path:        form.Destination,
 		AddedAt:     now,
@@ -1124,6 +1127,7 @@ func setAddFormData(data *pageData, form addForm) {
 	data.FormSubdir = form.Subdir
 	data.FormFlat = form.Flat
 	data.FormIncludeHost = form.IncludeHost
+	data.FormAutoRepair = form.AutoRepair
 	data.FormCustom = form.Custom
 }
 
@@ -1268,6 +1272,7 @@ func (s *Server) handleEditRepoPost(w http.ResponseWriter, r *http.Request) {
 	subdir := strings.TrimSpace(r.FormValue("subdir"))
 	flat := r.FormValue("flat") == "yes"
 	includeHost := r.FormValue("include_host") == "yes"
+	autoRepair := r.FormValue("auto_repair") == "yes"
 
 	var targetPath string
 	var moved bool
@@ -1316,6 +1321,7 @@ func (s *Server) handleEditRepoPost(w http.ResponseWriter, r *http.Request) {
 			current.Subdir = subdir
 			current.Flat = flat
 			current.IncludeHost = includeHost
+			current.AutoRepair = autoRepair
 			current.Path = target
 		}); err != nil {
 			if moved {
