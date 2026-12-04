@@ -91,7 +91,10 @@ func (s *Server) sessionFromRequest(r *http.Request) (session, bool) {
 	if err != nil {
 		return session{}, false
 	}
-	return s.sessions.Get(cookie.Value, sessionIdle, true)
+	// The dashboard refreshes through /api on a timer. That should not keep
+	// an unattended session alive; a real page load or form post does.
+	extend := !strings.HasPrefix(r.URL.Path, "/api/")
+	return s.sessions.Get(cookie.Value, sessionIdle, extend)
 }
 
 func sessionFromContext(r *http.Request) (session, bool) {
