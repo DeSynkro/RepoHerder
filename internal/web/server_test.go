@@ -1194,8 +1194,8 @@ func TestAddRepoOffersReplaceForExistingDestination(t *testing.T) {
 		t.Fatalf("repos = %d, want 1", len(repos))
 	}
 	repo := repos[0]
-	if repo.ReplaceBackup != destination+".bak" {
-		t.Fatalf("replace backup = %q, want %q", repo.ReplaceBackup, destination+".bak")
+	if !strings.HasPrefix(repo.ReplaceBackup, destination+".bak.") {
+		t.Fatalf("replace backup = %q, want a timestamped .bak name", repo.ReplaceBackup)
 	}
 	if repo.ReplaceKeep {
 		t.Fatal("replace keep flag is set without ticking the backup box")
@@ -1247,8 +1247,8 @@ func TestReplaceKeepsBackupWhenRequested(t *testing.T) {
 	if !repo.ReplaceKeep {
 		t.Fatal("replace keep flag is not set")
 	}
-	if repo.ReplaceBackup != destination+".bak" {
-		t.Fatalf("replace backup = %q, want %q", repo.ReplaceBackup, destination+".bak")
+	if !strings.HasPrefix(repo.ReplaceBackup, destination+".bak.") {
+		t.Fatalf("replace backup = %q, want a timestamped .bak name", repo.ReplaceBackup)
 	}
 	if _, err := os.Stat(repo.ReplaceBackup); err != nil {
 		t.Fatalf("backup folder is missing: %v", err)

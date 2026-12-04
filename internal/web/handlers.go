@@ -821,21 +821,17 @@ func (s *Server) renderReplace(w http.ResponseWriter, r *http.Request, form addF
 	data := s.dashboardData(r, found, sortMode, view, "")
 	data.ReplaceOpen = true
 	data.ReplacePath = form.Destination
-	data.ReplaceBackupName = filepath.Base(s.replaceBackupPath(form.Destination))
+	data.ReplaceBackupName = filepath.Base(form.Destination) + ".bak.<timestamp>"
 	data.FormKeepBackup = true
 	setAddFormData(&data, form)
 	s.render(w, "index.html", http.StatusOK, data)
 }
 
-// replaceBackupPath picks a sibling name for the old folder. The plain .bak
-// name is preferred; a timestamp is added when it already exists.
+// replaceBackupPath builds a timestamped sibling name for the old folder.
 func (s *Server) replaceBackupPath(destination string) string {
-	backup := destination + ".bak"
+	backup := destination + ".bak." + s.now().UTC().Format("20060102-150405")
 	if _, err := os.Lstat(backup); err == nil {
-		backup = destination + ".bak-" + s.now().UTC().Format("20060102-150405")
-		if _, err := os.Lstat(backup); err == nil {
-			backup += "-" + randomToken()[:8]
-		}
+		backup += "-" + randomToken()[:8]
 	}
 	return backup
 }

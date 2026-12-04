@@ -72,7 +72,7 @@ to safe path components; slashes, `..`, control characters and similar names
 are rejected. An existing destination is never overwritten without an explicit
 confirmation.
 
-Replacing a folder moves it to a sibling named `<destination>.bak` before
+Replacing a folder moves it to a sibling named `<destination>.bak.<timestamp>` before
 cloning. If that name is taken, a timestamp is added. The backup is kept by
 default; unticking the box deletes it only after the clone succeeds. If the
 clone fails, the old folder is moved back either way. The overlay warns that

@@ -90,7 +90,7 @@ branch twice is refused.
 
 If a folder already exists at the destination, RepoHerder shows a confirmation
 over the dashboard instead of overwriting it. The backup box is ticked by
-default and keeps the old folder as `<name>.bak`; untick it to delete the old
+default and keeps the old folder as `<name>.bak.<timestamp>`; untick it to delete the old
 copy after a successful clone. If the clone fails, the old folder is moved back
 either way.
 
