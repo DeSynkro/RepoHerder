@@ -443,6 +443,31 @@ func TestSuccessfulReplaceKeepsBackupWhenRequested(t *testing.T) {
 	}
 }
 
+func TestWithRepoLockExcludesAnotherOperation(t *testing.T) {
+	fake := newFakeGit()
+	s, _, _ := newScheduler(t, fake)
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- s.WithRepoLock("abc", func() error {
+			close(entered)
+			<-release
+			return nil
+		})
+	}()
+
+	<-entered
+	if err := s.WithRepoLock("abc", func() error { return nil }); !errors.Is(err, scheduler.ErrAlreadySyncing) {
+		t.Fatalf("second lock error = %v, want ErrAlreadySyncing", err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatalf("first lock returned error: %v", err)
+	}
+}
+
 func TestPausedRepositoryIsSkipped(t *testing.T) {
 	fake := newFakeGit()
 	s, st, _ := newScheduler(t, fake)

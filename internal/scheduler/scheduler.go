@@ -163,6 +163,25 @@ func (s *Scheduler) SyncRepo(ctx context.Context, id string) error {
 	return s.syncRepo(ctx, id, time.Now().UTC())
 }
 
+// WithRepoLock runs fn while holding the per-repository lock. Operations that
+// move or replace a checkout use it so a scheduled sync cannot run at the same
+// time. A sync that arrives during fn sees ErrAlreadySyncing and backs off.
+func (s *Scheduler) WithRepoLock(id string, fn func() error) error {
+	s.mu.Lock()
+	if s.running[id] {
+		s.mu.Unlock()
+		return ErrAlreadySyncing
+	}
+	s.running[id] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.running, id)
+		s.mu.Unlock()
+	}()
+	return fn()
+}
+
 func (s *Scheduler) syncRepo(ctx context.Context, id string, now time.Time) error {
 	if s.timeout > 0 {
 		var cancel context.CancelFunc

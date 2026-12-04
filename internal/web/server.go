@@ -30,6 +30,7 @@ var assets embed.FS
 // interface makes the handlers testable without git or the network.
 type Syncer interface {
 	SyncRepo(ctx context.Context, id string) error
+	WithRepoLock(id string, fn func() error) error
 }
 
 // Archiver streams a repository checkout as a ZIP download.

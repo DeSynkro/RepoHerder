@@ -44,6 +44,10 @@ func (f *fakeSyncer) SyncRepo(context.Context, string) error {
 	return nil
 }
 
+func (f *fakeSyncer) WithRepoLock(_ string, fn func() error) error {
+	return fn()
+}
+
 func (f *fakeSyncer) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
