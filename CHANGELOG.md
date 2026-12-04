@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.1.0 — 2026-12-04
+
+### Repositories
+
+- Added a branch picker that lists remote branches, skips ones already
+  tracked, and adds several branches at once.
+- A second branch is stored as `<name>-<branch>`.
+- Added replace, backup and Select all to the branch picker.
+- Added an Edit overlay for category, subfolder, flat layout and host folder.
+  It moves the checkout under a lock and rolls back on failure.
+- Added Repair for diverged and local-only checkouts. It keeps a timestamped
+  backup, clones fresh, and restores on failure.
+- Local-only commits are now marked `Diverged`.
+- Custom subfolders now sit inside the category:
+  `<category>/<subdir>/<owner>/<repo>`.
+
+### Sessions and safety
+
+- Sessions expire after 30 minutes without activity or 12 hours after login,
+  whichever comes first. The login page explains an expired session.
+- Added a repository lock for exclusive operations.
+- Backup folder names follow the browser timezone, with the server timezone as
+  the fallback.
+
+### Interface
+
+- Dark theme is the default. One button toggles between dark and light.
+- Moved Sync all beside Refresh and gave Refresh an icon.
+- Reserved the repair slot so row actions stay aligned.
+- Nudged the status closer to the row actions.
+- Updated the documentation, help and dashboard screenshot.
+
 ## 1.0.3 — 2026-12-03
 
 ### Improvements
