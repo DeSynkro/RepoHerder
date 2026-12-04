@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/desynkro/repoherder/internal/config"
+	"github.com/desynkro/repoherder/internal/gitops"
 	"github.com/desynkro/repoherder/internal/store"
 )
 
@@ -36,12 +37,18 @@ type Archiver interface {
 	ArchiveZip(ctx context.Context, path string, output io.Writer) error
 }
 
+// BranchLister reads the branch names a remote advertises.
+type BranchLister interface {
+	ListBranches(ctx context.Context, url string) (gitops.BranchList, error)
+}
+
 // Server owns the HTTP routes, templates and login state.
 type Server struct {
 	cfg         config.Config
 	store       *store.Store
 	sync        Syncer
 	archive     Archiver
+	branches    BranchLister
 	logger      *slog.Logger
 	pages       map[string]*template.Template
 	static      http.Handler
@@ -53,7 +60,7 @@ type Server struct {
 
 // New creates the web server. Templates are compiled at startup so a broken
 // template fails the process instead of one request.
-func New(cfg config.Config, st *store.Store, syncer Syncer, archiver Archiver, logger *slog.Logger) *Server {
+func New(cfg config.Config, st *store.Store, syncer Syncer, archiver Archiver, branches BranchLister, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -66,6 +73,7 @@ func New(cfg config.Config, st *store.Store, syncer Syncer, archiver Archiver, l
 		store:       st,
 		sync:        syncer,
 		archive:     archiver,
+		branches:    branches,
 		logger:      logger,
 		pages:       parseTemplates(),
 		static:      http.FileServer(http.FS(staticFS)),
@@ -97,6 +105,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/folders", s.handleFolderSuggestions)
 	mux.HandleFunc("GET /", s.handleIndex)
 	mux.HandleFunc("POST /repos", s.requireAuth(s.handleAddRepo))
+	mux.HandleFunc("POST /repos/branches", s.requireAuth(s.handleBranchPicker))
+	mux.HandleFunc("POST /repos/branches/add", s.requireAuth(s.handleAddBranches))
 	mux.HandleFunc("POST /repos/replace", s.requireAuth(s.handleReplaceRepo))
 	mux.HandleFunc("POST /repos/sync-all", s.requireAuth(s.handleSyncAll))
 	mux.HandleFunc("GET /repos/{id}/delete", s.requireAuth(s.handleDeleteGet))

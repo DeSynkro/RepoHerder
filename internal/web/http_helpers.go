@@ -28,6 +28,13 @@ const (
 
 type sessionContextKey struct{}
 
+type branchOption struct {
+	Name    string
+	Default bool
+	Tracked bool
+	Checked bool
+}
+
 type pageData struct {
 	Title             string
 	LoggedIn          bool
@@ -60,6 +67,9 @@ type pageData struct {
 	// Confirmation overlays.
 	DeleteOpen        bool
 	ReplaceOpen       bool
+	BranchesOpen      bool
+	BranchRepo        string
+	Branches          []branchOption
 	ReplacePath       string
 	ReplaceBackupName string
 	FormKeepBackup    bool

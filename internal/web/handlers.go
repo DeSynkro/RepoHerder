@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -572,6 +573,16 @@ type addForm struct {
 }
 
 func (s *Server) parseAddForm(r *http.Request) (addForm, string) {
+	form, problem := s.parseAddOptions(r)
+	if problem != "" {
+		return form, problem
+	}
+	return s.prepareAddForm(form)
+}
+
+// parseAddOptions validates the fields shared by the add form, the branch
+// picker and the replace flow. It does not choose a folder or a destination.
+func (s *Server) parseAddOptions(r *http.Request) (addForm, string) {
 	var form addForm
 	form.URL = strings.TrimSpace(r.FormValue("url"))
 	form.Branch = strings.TrimSpace(r.FormValue("branch"))
@@ -611,38 +622,43 @@ func (s *Server) parseAddForm(r *http.Request) (addForm, string) {
 	}
 	form.Ref = ref
 	form.URL = ref.URL
+	return form, ""
+}
 
+// prepareAddForm applies the duplicate rules, chooses the checkout folder and
+// derives the final destination.
+func (s *Server) prepareAddForm(form addForm) (addForm, string) {
 	existing := s.reposForURL(form.URL)
 	if len(existing) > 0 {
 		for _, repo := range existing {
 			if repo.Branch == form.Branch {
 				if form.Branch == "" {
-					return form, fmt.Sprintf("%s/%s is already tracked. Set a different branch to add another checkout.", ref.Owner, ref.Name)
+					return form, fmt.Sprintf("%s/%s is already tracked. Set a different branch to add another checkout.", form.Ref.Owner, form.Ref.Name)
 				}
-				return form, fmt.Sprintf("%s/%s is already tracked on branch %s.", ref.Owner, ref.Name, repo.Branch)
+				return form, fmt.Sprintf("%s/%s is already tracked on branch %s.", form.Ref.Owner, form.Ref.Name, repo.Branch)
 			}
 		}
 		if form.Branch == "" {
-			return form, fmt.Sprintf("%s/%s is already tracked. Set a different branch to add another checkout.", ref.Owner, ref.Name)
+			return form, fmt.Sprintf("%s/%s is already tracked. Set a different branch to add another checkout.", form.Ref.Owner, form.Ref.Name)
 		}
 		for _, repo := range existing {
 			if repo.Branch == "" {
-				return form, fmt.Sprintf("%s/%s is still being prepared. Sync it once, then add another branch.", ref.Owner, ref.Name)
+				return form, fmt.Sprintf("%s/%s is still being prepared. Sync it once, then add another branch.", form.Ref.Owner, form.Ref.Name)
 			}
 		}
 		if form.Folder == "" {
-			form.Folder = branchFolder(ref.Name, form.Branch)
+			form.Folder = branchFolder(form.Ref.Name, form.Branch)
 		}
 	}
 	if form.Folder == "" {
-		form.Folder = ref.Name
+		form.Folder = form.Ref.Name
 	}
 
 	base, err := storage.SafeSubdir(form.Root.Path, form.Subdir)
 	if err != nil {
 		return form, "That custom directory is not allowed."
 	}
-	destination, err := storage.SafeJoinLayout(base, form.Category, ref.Host, ref.Owner, form.Folder, form.Flat, form.IncludeHost)
+	destination, err := storage.SafeJoinLayout(base, form.Category, form.Ref.Host, form.Ref.Owner, form.Folder, form.Flat, form.IncludeHost)
 	if err != nil {
 		return form, err.Error()
 	}
@@ -807,15 +823,7 @@ func (s *Server) renderReplace(w http.ResponseWriter, r *http.Request, form addF
 	data.ReplacePath = form.Destination
 	data.ReplaceBackupName = filepath.Base(s.replaceBackupPath(form.Destination))
 	data.FormKeepBackup = true
-	data.FormURL = form.URL
-	data.FormBranch = form.Branch
-	data.FormFolder = form.Folder
-	data.FormCategory = form.Category
-	data.FormRoot = form.Root.Path
-	data.FormSubdir = form.Subdir
-	data.FormFlat = form.Flat
-	data.FormIncludeHost = form.IncludeHost
-	data.FormCustom = form.Custom
+	setAddFormData(&data, form)
 	s.render(w, "index.html", http.StatusOK, data)
 }
 
@@ -830,6 +838,178 @@ func (s *Server) replaceBackupPath(destination string) string {
 		}
 	}
 	return backup
+}
+
+func (s *Server) handleBranchPicker(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	form, problem := s.parseAddOptions(r)
+	if problem != "" {
+		redirectWith(w, r, "/", "", problem)
+		return
+	}
+
+	list, err := s.branches.ListBranches(r.Context(), form.URL)
+	if err != nil {
+		s.logger.Warn("list branches", "url", form.URL, "error", err)
+		redirectWith(w, r, "/", "", "Could not list branches: "+err.Error())
+		return
+	}
+
+	tracked := make(map[string]bool)
+	for _, repo := range s.reposForURL(form.URL) {
+		if repo.Branch != "" {
+			tracked[repo.Branch] = true
+		}
+	}
+	options := make([]branchOption, 0, len(list.Names))
+	for _, name := range list.Names {
+		isDefault := name == list.Default
+		isTracked := tracked[name]
+		options = append(options, branchOption{
+			Name:    name,
+			Default: isDefault,
+			Tracked: isTracked,
+			Checked: isDefault || isTracked,
+		})
+	}
+	if len(options) == 0 {
+		redirectWith(w, r, "/", "", "That repository has no branches to add.")
+		return
+	}
+	sort.SliceStable(options, func(i, j int) bool {
+		if options[i].Default != options[j].Default {
+			return options[i].Default
+		}
+		return options[i].Name < options[j].Name
+	})
+
+	found, _ := sessionFromContext(r)
+	sortMode, view := s.repoPrefs(r)
+	data := s.dashboardData(r, found, sortMode, view, "")
+	data.BranchesOpen = true
+	data.BranchRepo = form.Ref.Owner + "/" + form.Ref.Name
+	data.Branches = options
+	setAddFormData(&data, form)
+	s.render(w, "index.html", http.StatusOK, data)
+}
+
+func (s *Server) handleAddBranches(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	if !s.sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if _, ok := s.checkAuthCSRF(w, r); !ok {
+		return
+	}
+
+	form, problem := s.parseAddOptions(r)
+	if problem != "" {
+		redirectWith(w, r, "/", "", problem)
+		return
+	}
+
+	selected := r.Form["branch"]
+	if len(selected) == 0 {
+		redirectWith(w, r, "/", "", "Select at least one branch to add.")
+		return
+	}
+
+	added := 0
+	var skipped []string
+	seen := make(map[string]bool)
+	for _, branch := range selected {
+		branch = strings.TrimSpace(branch)
+		if branch == "" || seen[branch] {
+			continue
+		}
+		seen[branch] = true
+		if !gitops.ValidBranch(branch) {
+			skipped = append(skipped, branch+" (invalid branch name)")
+			continue
+		}
+
+		candidate := form
+		candidate.Branch = branch
+		candidate.Folder = ""
+		candidate.Destination = ""
+		prepared, reason := s.prepareAddForm(candidate)
+		if reason != "" {
+			skipped = append(skipped, branch+" ("+reason+")")
+			continue
+		}
+		if _, ok := s.trackedRepo(prepared); ok {
+			skipped = append(skipped, branch+" (already tracked)")
+			continue
+		}
+		if _, err := os.Lstat(prepared.Destination); err == nil {
+			skipped = append(skipped, branch+" (folder already exists)")
+			continue
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			skipped = append(skipped, branch+" ("+err.Error()+")")
+			continue
+		}
+
+		repo := s.repoFromForm(prepared)
+		if err := s.store.Add(repo); err != nil {
+			skipped = append(skipped, branch+" ("+err.Error()+")")
+			continue
+		}
+		added++
+		go s.syncOne(repo.ID)
+	}
+
+	message := "Added " + branchCount(added) + "."
+	if added == 0 {
+		message = "No branches were added."
+	}
+	if len(skipped) > 0 {
+		message += " Skipped " + summarizeSkipped(skipped) + "."
+	}
+	if added == 0 {
+		redirectWith(w, r, "/", "", message)
+		return
+	}
+	redirectWith(w, r, "/#repositories", message, "")
+}
+
+func branchCount(count int) string {
+	if count == 1 {
+		return "1 branch"
+	}
+	return fmt.Sprintf("%d branches", count)
+}
+
+func summarizeSkipped(skipped []string) string {
+	const limit = 3
+	if len(skipped) <= limit {
+		return strings.Join(skipped, ", ")
+	}
+	return strings.Join(skipped[:limit], ", ") + fmt.Sprintf(", and %d more", len(skipped)-limit)
+}
+
+func setAddFormData(data *pageData, form addForm) {
+	data.FormURL = form.URL
+	data.FormBranch = form.Branch
+	data.FormFolder = form.Folder
+	data.FormCategory = form.Category
+	data.FormRoot = form.Root.Path
+	data.FormSubdir = form.Subdir
+	data.FormFlat = form.Flat
+	data.FormIncludeHost = form.IncludeHost
+	data.FormCustom = form.Custom
 }
 
 func (s *Server) handleReplaceRepo(w http.ResponseWriter, r *http.Request) {

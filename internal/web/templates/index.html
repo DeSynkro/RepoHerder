@@ -106,7 +106,10 @@
         <input id="repo-category" name="category" type="text" list="category-list" placeholder="Uncategorized" maxlength="64">
         <datalist id="category-list">{{range .Categories}}<option value="{{.}}"></option>{{end}}</datalist>
       </div>
-      <button class="button button-primary add-button" type="submit">Add repository</button>
+      <div class="add-actions">
+        <button class="button button-primary add-button" type="submit">Add repository</button>
+        <button class="button button-quiet add-button" type="submit" formaction="/repos/branches">Browse branches</button>
+      </div>
     </div>
 
     <details class="add-advanced">
@@ -255,6 +258,42 @@
 
       <div class="modal-actions">
         <button class="button button-danger" type="submit">Remove repository</button>
+        <a class="button button-quiet" href="/">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
+
+{{if .BranchesOpen}}
+<div class="modal-backdrop"></div>
+<div class="modal" role="dialog" aria-modal="true" aria-labelledby="branches-title">
+  <div class="modal-card">
+    <p class="page-kicker">Browse branches</p>
+    <h2 id="branches-title">{{.BranchRepo}}</h2>
+    <p>Select the branches to track. Each one is a full checkout. Already tracked branches are disabled.</p>
+
+    <form method="post" action="/repos/branches/add" class="stack-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <input type="hidden" name="url" value="{{.FormURL}}">
+      <input type="hidden" name="category" value="{{.FormCategory}}">
+      <input type="hidden" name="root" value="{{.FormRoot}}">
+      <input type="hidden" name="subdir" value="{{.FormSubdir}}">
+      {{if .FormFlat}}<input type="hidden" name="flat" value="yes">{{end}}
+      {{if .FormIncludeHost}}<input type="hidden" name="include_host" value="yes">{{end}}
+      {{if .FormCustom}}<input type="hidden" name="custom_dir" value="yes">{{end}}
+
+      <div class="branch-list">
+        {{range .Branches}}
+        <label class="checkbox-row branch-row">
+          <input type="checkbox" name="branch" value="{{.Name}}" {{if .Checked}}checked{{end}} {{if .Tracked}}disabled{{end}}>
+          <span>{{.Name}}{{if .Default}} <span class="muted">(default)</span>{{end}}{{if .Tracked}} <span class="muted">(already tracked)</span>{{end}}</span>
+        </label>
+        {{end}}
+      </div>
+
+      <div class="modal-actions">
+        <button class="button button-primary" type="submit">Add selected branches</button>
         <a class="button button-quiet" href="/">Cancel</a>
       </div>
     </form>

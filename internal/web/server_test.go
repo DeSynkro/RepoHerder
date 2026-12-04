@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/desynkro/repoherder/internal/config"
+	"github.com/desynkro/repoherder/internal/gitops"
 	"github.com/desynkro/repoherder/internal/giturl"
 	"github.com/desynkro/repoherder/internal/store"
 	"github.com/desynkro/repoherder/internal/web"
@@ -47,6 +48,15 @@ func (f *fakeSyncer) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.calls)
+}
+
+type fakeBranches struct {
+	list gitops.BranchList
+	err  error
+}
+
+func (f *fakeBranches) ListBranches(context.Context, string) (gitops.BranchList, error) {
+	return f.list, f.err
 }
 
 type fakeArchiver struct {
@@ -78,13 +88,14 @@ func (f *fakeArchiver) count() int {
 }
 
 type testEnv struct {
-	server  *httptest.Server
-	client  *http.Client
-	store   *store.Store
-	syncer  *fakeSyncer
-	archive *fakeArchiver
-	cfg     config.Config
-	handler http.Handler
+	server   *httptest.Server
+	client   *http.Client
+	store    *store.Store
+	syncer   *fakeSyncer
+	archive  *fakeArchiver
+	branches *fakeBranches
+	cfg      config.Config
+	handler  http.Handler
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -111,8 +122,9 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	syncer := &fakeSyncer{called: make(chan string, 10)}
 	archiver := &fakeArchiver{data: []byte("zipdata")}
+	branches := &fakeBranches{list: gitops.BranchList{Default: "main", Names: []string{"dev", "main"}}}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := web.New(cfg, st, syncer, archiver, logger).Handler()
+	handler := web.New(cfg, st, syncer, archiver, branches, logger).Handler()
 
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
@@ -124,13 +136,14 @@ func newTestEnv(t *testing.T) *testEnv {
 	client := &http.Client{Jar: jar}
 
 	return &testEnv{
-		server:  server,
-		client:  client,
-		store:   st,
-		syncer:  syncer,
-		archive: archiver,
-		cfg:     cfg,
-		handler: handler,
+		server:   server,
+		client:   client,
+		store:    st,
+		syncer:   syncer,
+		archive:  archiver,
+		branches: branches,
+		cfg:      cfg,
+		handler:  handler,
 	}
 }
 
@@ -458,6 +471,126 @@ func TestAddSameRepoOnAnotherBranch(t *testing.T) {
 	}
 	if env.archive.path != second.Path {
 		t.Fatalf("download path = %q, want %q", env.archive.path, second.Path)
+	}
+}
+
+func TestBranchPickerShowsBranches(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/branches", url.Values{
+		"url":  {"https://github.com/owner/repo"},
+		"root": {env.cfg.Roots[0].Path},
+		"csrf": {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos/branches = %d, want 200; body:\n%s", status, body)
+	}
+	for _, want := range []string{
+		"Browse branches",
+		`value="dev"`,
+		`value="main"`,
+		"(default)",
+		`id="add-repository"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("branch picker is missing %q; body:\n%s", want, body)
+		}
+	}
+	if !strings.Contains(body, `value="main" checked`) {
+		t.Fatalf("default branch is not checked; body:\n%s", body)
+	}
+	if strings.Index(body, `value="main"`) > strings.Index(body, `value="dev"`) {
+		t.Fatalf("default branch is not listed first; body:\n%s", body)
+	}
+}
+
+func TestAddSelectedBranches(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+	env.branches.list = gitops.BranchList{Default: "main", Names: []string{"dev", "main", "test"}}
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/branches/add", url.Values{
+		"url":    {"https://github.com/owner/repo"},
+		"root":   {env.cfg.Roots[0].Path},
+		"csrf":   {csrf},
+		"branch": {"main", "dev"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos/branches/add = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, "Added 2 branches") {
+		t.Fatalf("add summary is missing; body:\n%s", body)
+	}
+
+	repos := env.store.Repos()
+	if len(repos) != 2 {
+		t.Fatalf("repos = %d, want 2", len(repos))
+	}
+	if repos[0].Branch != "main" || repos[0].Folder != "" {
+		t.Fatalf("first branch = %q folder %q, want main and the plain name", repos[0].Branch, repos[0].Folder)
+	}
+	if repos[1].Branch != "dev" || repos[1].Folder != "repo-dev" {
+		t.Fatalf("second branch = %q folder %q, want dev and repo-dev", repos[1].Branch, repos[1].Folder)
+	}
+
+	_, body = env.get(t, "/")
+	csrf = extractCSRF(t, body)
+	status, body = env.post(t, "/repos/branches/add", url.Values{
+		"url":    {"https://github.com/owner/repo"},
+		"root":   {env.cfg.Roots[0].Path},
+		"csrf":   {csrf},
+		"branch": {"main", "dev"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("second add = %d, want 200; body:\n%s", status, body)
+	}
+	if len(env.store.Repos()) != 2 {
+		t.Fatal("already tracked branches were added again")
+	}
+	if !strings.Contains(body, "Skipped") {
+		t.Fatalf("skip summary is missing; body:\n%s", body)
+	}
+
+	status, body = env.post(t, "/repos/branches", url.Values{
+		"url":  {"https://github.com/owner/repo"},
+		"root": {env.cfg.Roots[0].Path},
+		"csrf": {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST /repos/branches = %d, want 200; body:\n%s", status, body)
+	}
+	if !strings.Contains(body, `value="main" checked disabled`) {
+		t.Fatalf("tracked branch is not disabled; body:\n%s", body)
+	}
+	if !strings.Contains(body, "(already tracked)") {
+		t.Fatalf("tracked label is missing; body:\n%s", body)
+	}
+}
+
+func TestAddBranchesRequiresSelection(t *testing.T) {
+	env := newTestEnv(t)
+	env.setupAndLogin(t)
+
+	_, body := env.get(t, "/")
+	csrf := extractCSRF(t, body)
+	status, body := env.post(t, "/repos/branches/add", url.Values{
+		"url":  {"https://github.com/owner/repo"},
+		"root": {env.cfg.Roots[0].Path},
+		"csrf": {csrf},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("POST without branches = %d, want 200; body:\n%s", status, body)
+	}
+	if len(env.store.Repos()) != 0 {
+		t.Fatal("repository was added without selecting a branch")
+	}
+	if !strings.Contains(body, "Select at least one branch") {
+		t.Fatalf("selection message is missing; body:\n%s", body)
 	}
 }
 

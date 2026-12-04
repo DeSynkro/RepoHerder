@@ -914,6 +914,21 @@ svg {
   flex: 0 0 auto;
 }
 
+.add-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.branch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 45vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
 .add-advanced {
   border-top: 1px solid var(--line);
   margin-top: 14px;
@@ -2150,6 +2165,11 @@ body.modal-open {
   .add-grid .field,
   .field-url {
     flex: 1 1 100%;
+  }
+
+  .add-actions {
+    flex-direction: column;
+    width: 100%;
   }
 
   .add-button {
