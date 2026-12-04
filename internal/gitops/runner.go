@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -85,6 +86,47 @@ func (r *Runner) DefaultBranch(ctx context.Context, url string) (string, error) 
 		return branch, nil
 	}
 	return "", fmt.Errorf("could not determine the default branch")
+}
+
+// BranchList is the remote's default branch and its branch names.
+type BranchList struct {
+	Default string
+	Names   []string
+}
+
+// ListBranches returns the branch names advertised by the remote. Pull refs
+// and tags are ignored.
+func (r *Runner) ListBranches(ctx context.Context, url string) (BranchList, error) {
+	output, err := r.run(ctx, "ls-remote", "--symref", "--", url)
+	if err != nil {
+		return BranchList{}, err
+	}
+
+	var list BranchList
+	seen := make(map[string]bool)
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		if fields[0] == "ref:" {
+			if branch := strings.TrimPrefix(fields[1], "refs/heads/"); branch != fields[1] && validBranch(branch) {
+				list.Default = branch
+			}
+			continue
+		}
+		if !strings.HasPrefix(fields[1], "refs/heads/") {
+			continue
+		}
+		branch := strings.TrimPrefix(fields[1], "refs/heads/")
+		if !validBranch(branch) || seen[branch] {
+			continue
+		}
+		seen[branch] = true
+		list.Names = append(list.Names, branch)
+	}
+	sort.Strings(list.Names)
+	return list, nil
 }
 
 // RemoteHead returns the commit at refs/heads/<branch> on the remote.

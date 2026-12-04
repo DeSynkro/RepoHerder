@@ -38,6 +38,29 @@ func TestDefaultBranch(t *testing.T) {
 	}
 }
 
+func TestListBranches(t *testing.T) {
+	repo := newTestRepo(t)
+	runGit(t, repo.Seed, "branch", "dev")
+	runGit(t, repo.Seed, "push", "origin", "dev")
+
+	list, err := newRunner().ListBranches(testContext(t), repo.Bare)
+	if err != nil {
+		t.Fatalf("ListBranches returned error: %v", err)
+	}
+	if list.Default != "main" {
+		t.Fatalf("default = %q, want main", list.Default)
+	}
+	want := []string{"dev", "main"}
+	if len(list.Names) != len(want) {
+		t.Fatalf("branches = %v, want %v", list.Names, want)
+	}
+	for index, name := range want {
+		if list.Names[index] != name {
+			t.Fatalf("branches = %v, want %v", list.Names, want)
+		}
+	}
+}
+
 func TestCloneKeepsHistory(t *testing.T) {
 	repo := newTestRepo(t)
 	runner := newRunner()
